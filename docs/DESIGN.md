@@ -1142,7 +1142,7 @@ La pulsation est un savoir-faire moteur, pas un souvenir à rappeler : elle n'en
 
 - **Métronome** : un nouvel instrument synthétique `click` (salve de bruit filtrée d'une dizaine de millisecondes, plus aiguë sur le temps fort), sans téléchargement, comme le bourdon (§10.4). Le moteur planifie déjà toute une réalisation sur l'horloge audio : clics et notes tombent à l'échantillon près, quelle que soit la charge du fil principal. Une série de pulsation (une minute) est planifiée d'un bloc.
 - **Frappes** : `pointerdown` sur le pavé (`touch-action: none`), `keydown` au clavier. L'horodatage de l'événement (`event.timeStamp`) est ramené sur l'horloge audio grâce à `AudioContext.getOutputTimestamp()`, fourni par `audio/`. L'appariement des frappes, le calibrage et l'évaluation restent dans `core`, en fonctions pures.
-- **Notation** : cellules dessinées en SVG par l'appli à partir des positions (§12.2), avec un sous-ensemble de la police Bravura (norme SMuFL, licence SIL OFL 1.1), créditée. Pas de moteur de gravure complet (VexFlow, Verovio) : le vocabulaire est fini et le budget JS serré (§10.10). Chaque cellule a un nom complet pour les lecteurs d'écran (« croche pointée, double croche »).
+- **Notation** : cellules dessinées en SVG par l'appli à partir des positions (§12.2), avec les contours de quelques signes de la police Bravura (norme SMuFL, licence SIL OFL 1.1), créditée : tête de note, silences, crochet, point, chiffre du triolet. Ils sont extraits en chemins SVG par `scripts/extract-notation-glyphs.py` ; hampes, ligatures et liaisons sont tracées à part. La police elle-même n'est pas chargée. Pas de moteur de gravure complet (VexFlow, Verovio) : le vocabulaire est fini et le budget JS serré (§10.10). Chaque cellule a un nom complet pour les lecteurs d'écran (« croche pointée, double croche »).
 - **Journal** (§10.5) : des champs facultatifs, sans migration.
 
 ```ts
@@ -1167,7 +1167,7 @@ interface Attempt {
 ```
 
 - **Réglages** : `rhythmSyllables: 'takadimi' | 'none'`, partagé entre appareils ; `tapOffsetMs`, propre à l'appareil comme le volume.
-- **Synchronisation** (§10.8) : les réponses de rythme passent au format 2 ; une appli plus ancienne les met de côté sans les perdre, jusqu'à sa mise à jour.
+- **Synchronisation** (§10.8) : les réponses de rythme passent au format 2 ; une appli plus ancienne les met de côté sans les perdre, jusqu'à sa mise à jour. Le format est porté par chaque enregistrement : tout le reste garde le format 1 et reste lisible partout.
 - **Tests** : propriétés (fast-check) : une mesure remplit exactement sa métrique et respecte les règles de tirage ; la notation recalculée redonne les mêmes positions ; l'évaluation des frappes ne dépend pas d'un décalage constant une fois calibrée, et reste juste sur des frappes synthétiques bruitées. Bout en bout : frappes simulées sur l'horloge simulée.
 - **Prototype**, avant les exercices tapés : sur un Android d'entrée de gamme et un de milieu de gamme, avec haut-parleur, écouteurs filaires et Bluetooth, mesurer la latence totale et sa variabilité (frappes enregistrées sur un clic), puis fixer les tolérances.
 
@@ -1175,7 +1175,7 @@ interface Attempt {
 
 Ordre proposé, du moins risqué au plus risqué :
 
-1. **Dictée binaire**, lignes `click` et `count` : métronome, génération des mesures, notation, réponses par temps.
+1. **Dictée binaire**, lignes `click` et `count` : métronome, génération des mesures, notation, réponses par temps. L'entraînement libre vient d'abord (carte « Dictée rythmique » de l'accueil, sur les cellules de son choix) ; le parcours, les révisions, les duels et le positionnement suivent.
 2. **Ternaire** et ligne `melody`.
 3. **Prototype des frappes**, puis **pulsation intérieure** et **écho tapé**.
 

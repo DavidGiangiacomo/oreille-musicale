@@ -76,6 +76,11 @@ const PURE_GAIN = 0.32;
 const DRONE_GAIN = 0.3;
 const DRONE_ATTACK = 0.5;
 const DRONE_RELEASE = 0.8;
+/** Clic de métronome : bruit filtré (gain fort, le filtre étroit en retient peu), très bref. */
+const CLICK_GAIN = 1.6;
+const CLICK_Q = 4;
+const CLICK_DECAY = 0.004;
+const CLICK_LENGTH = 0.03;
 
 export class WebAudioEngine implements AudioEngine {
   #context: BaseAudioContext | null;
@@ -83,6 +88,7 @@ export class WebAudioEngine implements AudioEngine {
   #volume = 1;
   #pureWave: PeriodicWave | null = null;
   #droneWave: PeriodicWave | null = null;
+  #noise: AudioBuffer | null = null;
   readonly #buffers: Record<SampledInstrument, Map<number, AudioBuffer>> = {
     piano: new Map(),
     vibraphone: new Map(),
@@ -177,9 +183,11 @@ export class WebAudioEngine implements AudioEngine {
       const voice =
         instrument === 'drone'
           ? this.#droneVoice(note, startTime)
-          : isSampled(instrument) && this.isLoaded(instrument)
-            ? this.#sampleVoice(instrument, note, startTime)
-            : this.#pureVoice(note, startTime);
+          : instrument === 'click'
+            ? this.#clickVoice(note, startTime)
+            : isSampled(instrument) && this.isLoaded(instrument)
+              ? this.#sampleVoice(instrument, note, startTime)
+              : this.#pureVoice(note, startTime);
       this.#voices.add(voice);
       return voice;
     });
@@ -300,6 +308,36 @@ export class WebAudioEngine implements AudioEngine {
     oscillator.start(start);
     oscillator.stop(end);
     return { source: oscillator, gain, end };
+  }
+
+  /**
+   * Clic du métronome (§12.8) : une salve de bruit d'une dizaine de millisecondes,
+   * filtrée autour de la hauteur demandée, plus aiguë sur le premier temps. Bien
+   * distincte de la note, elle ne demande aucun téléchargement.
+   */
+  #clickVoice(note: NoteEvent, startTime: number): Voice {
+    const context = this.context;
+    if (!this.#noise) {
+      const length = Math.ceil(context.sampleRate * CLICK_LENGTH);
+      this.#noise = context.createBuffer(1, length, context.sampleRate);
+      const data = this.#noise.getChannelData(0);
+      for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
+    }
+    const source = context.createBufferSource();
+    source.buffer = this.#noise;
+    const filter = context.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 440 * 2 ** ((note.midi - 69) / 12);
+    filter.Q.value = CLICK_Q;
+    const gain = context.createGain();
+    const start = startTime + note.start;
+    const end = start + CLICK_LENGTH;
+    gain.gain.setValueAtTime(note.velocity * CLICK_GAIN, start);
+    gain.gain.setTargetAtTime(0, start + 0.002, CLICK_DECAY);
+    source.connect(filter).connect(gain).connect(this.#outputNode);
+    source.start(start);
+    source.stop(end);
+    return { source, gain, end };
   }
 
   /**

@@ -9,8 +9,20 @@
 import { isObject, validAttempt, validEvent, validSession } from '../backup';
 import type { Attempt, ProgressEvent, SessionRecord, Settings } from '../journal';
 
-/** Version du format des enregistrements, à incrémenter s'il change de façon incompatible. */
-export const SYNC_FORMAT = 1;
+/**
+ * Version du format des enregistrements, à incrémenter s'il change de façon
+ * incompatible. 2 : réponses de rythme, une par temps d'une mesure (§12.8).
+ */
+export const SYNC_FORMAT = 2;
+
+/**
+ * Format de chaque enregistrement : le plus ancien qui le décrit. Les réponses de
+ * rythme passent au format 2, qu'une version antérieure de l'appli met de côté sans
+ * les perdre ; tout le reste garde le format 1 et reste lisible partout.
+ */
+export function recordFormat(record: SyncRecord): number {
+  return record.kind === 'attempt' && record.value.beat !== undefined ? 2 : 1;
+}
 
 /**
  * Réglages partagés entre appareils. Le volume, le thème et le rappel quotidien
@@ -72,7 +84,7 @@ export interface SyncEnvelope {
 }
 
 export function envelope(record: SyncRecord): SyncEnvelope {
-  return { v: SYNC_FORMAT, record };
+  return { v: recordFormat(record), record };
 }
 
 export type ParsedEnvelope =

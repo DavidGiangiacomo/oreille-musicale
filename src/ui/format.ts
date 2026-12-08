@@ -1,5 +1,9 @@
 import type { Settings } from '../core/journal';
-import type { IntervalPresentation, Presentation } from '../core/exercise/rendition';
+import type {
+  IntervalPresentation,
+  Presentation,
+  RhythmPresentation,
+} from '../core/exercise/rendition';
 import { formatNote, INTERVALS, type IntervalCode, type NoteName } from '../core/theory';
 
 export function capitalize(text: string): string {
@@ -18,6 +22,16 @@ export function presentationTitle(presentation: IntervalPresentation): string {
     desc: 'Intervalles descendants',
     harm: 'Intervalles harmoniques',
   }[presentation];
+}
+
+/** Présentation d'une dictée rythmique : « avec métronome ». */
+export function rhythmPresentationLabel(presentation: RhythmPresentation): string {
+  return { click: 'avec métronome', count: 'décompte seul' }[presentation];
+}
+
+/** Titre d'une série de dictées : « Dictée rythmique · avec métronome ». */
+export function rhythmTitle(presentation: RhythmPresentation): string {
+  return `Dictée rythmique · ${rhythmPresentationLabel(presentation)}`;
 }
 
 /** « Tierce mineure ascendante », « Triton descendant »… */

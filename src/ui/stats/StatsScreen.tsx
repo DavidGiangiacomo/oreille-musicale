@@ -94,7 +94,10 @@ export function StatsScreen() {
           <ReviewSection calibration={stats.calibration} />
           <MasterySection grids={stats.grids} />
           <ConfusionSection tables={stats.tables} top={stats.top} />
-          <ProgressSection practiced={stats.practiced} attempts={stats.attempts} />
+          {/* Les réponses de rythme n'ont pas encore de compétence suivie ici. */}
+          {stats.practiced.length > 0 && (
+            <ProgressSection practiced={stats.practiced} attempts={stats.attempts} />
+          )}
         </>
       )}
     </main>

@@ -1,6 +1,6 @@
 # Crédits
 
-Oreille musicale est distribuée sous licence [GNU GPL v3 ou ultérieure](LICENSE). Elle s'appuie sur les travaux suivants, dont les licences (MIT, Apache 2.0, CC BY, CC0) sont compatibles avec la GPL v3.
+Oreille musicale est distribuée sous licence [GNU GPL v3 ou ultérieure](LICENSE). Elle s'appuie sur les travaux suivants, dont les licences (MIT, Apache 2.0, CC BY, CC0) sont compatibles avec la GPL v3. Les signes de notation, sous SIL OFL 1.1, sont distribués avec elle et gardent leur propre licence.
 
 ## Sons
 
@@ -11,6 +11,14 @@ Oreille musicale est distribuée sous licence [GNU GPL v3 ou ultérieure](LICENS
 | Cordes (pupitres de violoncelles et d'altos), _VS Chamber Orchestra 2: Community Edition_ | Versilian Studios (Sam Gossner, Simon Dalzell) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [sgossner/VSCO-2-CE](https://github.com/sgossner/VSCO-2-CE), dossier `Strings` ; [page du projet](https://versilian-studios.com/vsco-community/) |
 
 Les échantillons ont été modifiés pour l'appli (sélection de notes, mono, durée limitée, sonie égalisée, réencodage). Le détail se trouve dans le fichier `LICENSE.txt` de chaque dossier de [`public/samples`](public/samples), et le traitement dans [`scripts/prepare-piano-samples.mjs`](scripts/prepare-piano-samples.mjs) et [`scripts/prepare-instrument-samples.mjs`](scripts/prepare-instrument-samples.mjs). Les sons sous CC0 n'exigent aucune mention ; Versilian Studios la demande, et nous la faisons volontiers.
+
+## Notation musicale
+
+| Élément                                                                                                                 | Auteur                            | Licence                                                  | Source                                                                             |
+| ----------------------------------------------------------------------------------------------------------------------- | --------------------------------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Contours de six signes de la police _Bravura_ (tête de note, soupir, demi-soupir, crochet, point, chiffre 3 du triolet) | Steinberg Media Technologies GmbH | [SIL Open Font License 1.1](https://openfontlicense.org) | [steinbergmedia/bravura](https://github.com/steinbergmedia/bravura), version 1.482 |
+
+Les contours sont extraits en chemins SVG par [`scripts/extract-notation-glyphs.py`](scripts/extract-notation-glyphs.py), dans [`src/ui/rhythm/glyphs.ts`](src/ui/rhythm/glyphs.ts) ; ce fichier reste sous SIL OFL 1.1, dont le texte est joint ([`src/ui/rhythm/OFL.txt`](src/ui/rhythm/OFL.txt)). La licence autorise à distribuer ces données avec un logiciel ; « Bravura » est un nom de fonte réservé, que l'appli ne donne à aucune police.
 
 ## Bibliothèques incluses dans l'appli
 

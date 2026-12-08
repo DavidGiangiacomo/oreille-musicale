@@ -37,6 +37,7 @@ const LOADING_LABELS: Readonly<Record<InstrumentId, string>> = {
   strings: 'Chargement des cordes',
   pure: 'Préparation du son',
   drone: 'Préparation du son',
+  click: 'Préparation du son',
 };
 
 /** « Chargement du vibraphone… 40 % » */

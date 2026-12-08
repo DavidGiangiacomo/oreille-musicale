@@ -4,6 +4,7 @@ import { ContinueCard } from '../home/ContinueCard';
 import { DailyCard } from '../home/DailyCard';
 import { HistoryList } from '../home/HistoryList';
 import { PreferencesPanel } from '../home/PreferencesPanel';
+import { RhythmLauncher } from '../home/RhythmLauncher';
 import { SeriesLauncher } from '../home/SeriesLauncher';
 import { SyncPanel } from '../home/SyncPanel';
 import { useSettings } from '../settings/settingsContext';
@@ -32,6 +33,7 @@ export function HomeScreen() {
       <DailyCard />
       <ContinueCard />
       <SeriesLauncher />
+      <RhythmLauncher />
       <HistoryList />
       <PreferencesPanel />
       <SyncPanel />

@@ -67,12 +67,22 @@ export interface Attempt {
   stepId?: string;
   /** Ce qui a été joué. */
   competenceId: CompetenceId;
+  /**
+   * Rythme (§12.7) : une mesure donne une réponse par temps. Elles partagent cet
+   * identifiant, et `beat` dit quel temps chacune juge (0 pour le premier).
+   */
+  questionId?: string;
+  beat?: number;
   rendition: {
     midi: number[];
     spelling: string[];
     presentation: Presentation;
     instrument: InstrumentId;
     tempo: Tempo;
+    /** Rythme : tempo à la noire, mesure et cellules de tous les temps. */
+    bpm?: number;
+    meter?: string;
+    cells?: string[];
   };
   /** Réponses proposées, pour une réponse par boutons. */
   choices?: string[];
