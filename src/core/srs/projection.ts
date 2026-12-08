@@ -6,6 +6,7 @@ import type { Attempt, ProgressEvent } from '../journal';
 import {
   ANSWERS_PER_REVIEW,
   autoGrade,
+  defaultReferenceMs,
   entryGrade,
   referenceTimeMs,
   type AnswerSample,
@@ -84,7 +85,8 @@ export function projectReviews(
         helpUsed: attempt.helpUsed,
       });
       if (collector.samples.length >= ANSWERS_PER_REVIEW) {
-        const grade = autoGrade(collector.samples, referenceTimeMs(references));
+        const reference = referenceTimeMs(references, defaultReferenceMs(context));
+        const grade = autoGrade(collector.samples, reference);
         states.set(attempt.competenceId, applyReview(state, attempt.at, grade));
         pending.delete(attempt.competenceId);
       } else {

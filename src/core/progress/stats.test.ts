@@ -85,6 +85,23 @@ describe('confusions', () => {
       { context: 'int:asc', pair: ['M3', 'P4'], errors: 1 },
     ]);
   });
+
+  it('range les cellules rythmiques dans l’ordre du parcours', () => {
+    const beat = (played: string, answered: string, at: number) => ({
+      ...answer(played, answered, at),
+      competenceId: `rhy:${played}:click`,
+    });
+    const attempts = [beat('des', 'ess', T0), beat('q', 'q', T0 + 1), beat('ess', 'ess', T0 + 2)];
+    const [table] = confusionTables(attempts, T0 + DAY);
+    expect(table?.context).toBe('rhy:click');
+    expect(table?.answers).toEqual(['q', 'ess', 'des']);
+    expect(table?.counts[2]).toEqual([0, 1, 0]);
+    expect(practicedCompetences(attempts)).toEqual([
+      'rhy:des:click',
+      'rhy:ess:click',
+      'rhy:q:click',
+    ]);
+  });
 });
 
 describe('progrès d’une compétence', () => {

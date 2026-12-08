@@ -4,6 +4,9 @@
 // sous 5/6. Les étapes jusqu'au dernier palier réussi sont validées.
 import type { StepDef, TrackDef } from '../curriculum';
 import type { Random } from '../random';
+import { BEATS_PER_BAR } from '../rhythm/bar';
+import type { BinaryCell } from '../rhythm/cells';
+import { planBars } from '../rhythm/plan';
 import { arrange, spread } from './plan';
 
 export const PLACEMENT = {
@@ -78,4 +81,27 @@ export function tierPlan(tier: PlacementTier, random: Random): string[] {
 
 export function tierPassed(correct: number): boolean {
   return correct >= PLACEMENT.passMin;
+}
+
+/**
+ * Positionnement en rythme (§12.7) : chaque palier fait entendre 3 mesures, soit 12
+ * temps, dont 8 sur les cellules récentes ; il est réussi avec 10 temps justes (5/6,
+ * comme les autres paliers).
+ */
+export const RHYTHM_PLACEMENT = { bars: 3, focusBeats: 8, passMin: 10 } as const;
+
+/** Mesures d'un palier de rythme. */
+export function rhythmTierPlan(tier: PlacementTier, random: Random): BinaryCell[][] {
+  const focus = tier.focus as BinaryCell[];
+  const others = (tier.step.items as BinaryCell[]).filter((cell) => !focus.includes(cell));
+  const beats = RHYTHM_PLACEMENT.bars * BEATS_PER_BAR;
+  const focusCount = others.length === 0 ? beats : RHYTHM_PLACEMENT.focusBeats;
+  const counts = new Map<BinaryCell, number>();
+  spread(counts, focus, focusCount, random);
+  spread(counts, others, beats - focusCount, random);
+  return planBars(counts, random);
+}
+
+export function rhythmTierPassed(correctBeats: number): boolean {
+  return correctBeats >= RHYTHM_PLACEMENT.passMin;
 }

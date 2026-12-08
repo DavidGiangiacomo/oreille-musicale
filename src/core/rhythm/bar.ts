@@ -75,7 +75,7 @@ export function rhythmCompetenceId(cell: BinaryCell, presentation: RhythmPresent
   return `rhy:${cell}:${presentation}`;
 }
 
-const RHYTHM_PRESENTATIONS: readonly RhythmPresentation[] = ['click', 'count'];
+export const RHYTHM_PRESENTATIONS: readonly RhythmPresentation[] = ['click', 'count'];
 
 /** « rhy:des:click » → la cellule et la présentation, ou null pour une autre compétence. */
 export function parseRhythmCompetence(
@@ -92,7 +92,8 @@ export function beatSeconds(bpm: number): number {
   return 60 / bpm;
 }
 
-function attackCount(cells: readonly BinaryCell[]): number {
+/** Nombre de notes attaquées dans une suite de cellules. */
+export function attackCount(cells: readonly BinaryCell[]): number {
   return cells.reduce((sum, cell) => sum + attackPositions(cell).length, 0);
 }
 
@@ -130,6 +131,11 @@ function permutations<T>(items: readonly T[]): T[][] {
     for (const tail of permutations(rest)) result.push([item, ...tail]);
   });
   return result;
+}
+
+/** Ces cellules peuvent-elles former une mesure jouable, dans un ordre ou un autre ? */
+export function canArrangeBar(cells: readonly BinaryCell[]): boolean {
+  return permutations(cells).some(isPlayableBar);
 }
 
 const sameBar = (a: readonly BinaryCell[], b: readonly BinaryCell[] | null | undefined) =>

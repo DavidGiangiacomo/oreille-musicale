@@ -4,7 +4,7 @@ import type { Attempt, ProgressEvent } from '../journal';
 import { projectSteps } from '../progress/projection';
 import { createRandom } from '../random';
 import { DAY, enterReview } from '../srs';
-import { planDailySession } from './daily';
+import { dailyStep, planDailySession } from './daily';
 
 const T0 = new Date(2026, 10, 20, 10).getTime();
 
@@ -78,5 +78,32 @@ describe('planDailySession', () => {
     expect(plan.blocks).toEqual([]);
     expect(plan.estimatedMinutes).toBe(0);
     expect(plan.step?.id).toBe('int.asc.02');
+  });
+});
+
+describe('dailyStep', () => {
+  const started = (stepId: string, at: number): ProgressEvent => ({
+    id: `${stepId}-${at}`,
+    at,
+    type: 'phase_started',
+    stepId,
+    phase: 'train',
+  });
+  const steps = [...stepsOfTrack('intervals'), ...stepsOfTrack('rhythm')];
+
+  it('fait alterner le rythme avec les autres parcours', () => {
+    // Rien de commencé : les autres parcours d'abord.
+    expect(dailyStep(steps, projectSteps(STEPS, []))?.id).toBe('int.asc.01');
+    // Intervalles travaillés en dernier : au tour du rythme.
+    const afterIntervals = projectSteps(STEPS, [started('int.asc.01', T0)]);
+    expect(dailyStep(steps, afterIntervals)?.id).toBe('rhy.click.01');
+    // Rythme travaillé ensuite : retour aux intervalles.
+    const afterRhythm = projectSteps(STEPS, [
+      started('int.asc.01', T0),
+      started('rhy.click.01', T0 + DAY),
+    ]);
+    expect(dailyStep(steps, afterRhythm)?.id).toBe('int.asc.01');
+    // Sans parcours de rythme actif : rien ne change.
+    expect(dailyStep(stepsOfTrack('intervals'), afterIntervals)?.id).toBe('int.asc.01');
   });
 });

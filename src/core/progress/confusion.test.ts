@@ -17,19 +17,26 @@ function answer(
   answered: string,
   at: number,
   options: {
+    family?: string;
     presentation?: string;
     activity?: Activity;
     sessionId?: string;
     choices?: string[];
   } = {},
 ): Attempt {
-  const { presentation = 'asc', activity = 'free', sessionId = 's', choices } = options;
+  const {
+    family = 'int',
+    presentation = 'asc',
+    activity = 'free',
+    sessionId = 's',
+    choices,
+  } = options;
   return {
     id: `a${++counter}`,
     sessionId,
     at,
     activity,
-    competenceId: `int:${played}:${presentation}`,
+    competenceId: `${family}:${played}:${presentation}`,
     rendition: {
       midi: [60, 69],
       spelling: ['C4', 'A4'],
@@ -152,5 +159,62 @@ describe('pendingDuels', () => {
     };
     const matrix = confusionMatrix([attempt], T0 + 1);
     expect(matrix.get('inv:block')?.get('inv1')?.get('inv2')).toBe(1);
+  });
+
+  it('compte les cellules rythmiques temps par temps et programme leurs duels', () => {
+    const rhythm = { family: 'rhy', presentation: 'click' };
+    const confused = Array.from({ length: 8 }, (_, i) =>
+      answer('des', i < 4 ? 'ess' : 'des', T0 + i * 1000, rhythm),
+    );
+    expect(
+      confusionMatrix(confused, T0 + DAY)
+        .get('rhy:click')
+        ?.get('des')
+        ?.get('ess'),
+    ).toBe(4);
+    // Dans l'ordre du parcours : croche et 2 doubles, puis croche pointée et double.
+    expect(pendingDuels(confused, new Map(), T0 + DAY)).toEqual([
+      { context: 'rhy:click', pair: ['ess', 'des'], reason: 'confusion', errors: 4 },
+    ]);
+    // 12 temps de duel dans une séance : le duel est fait.
+    const duel = Array.from({ length: 12 }, (_, i) =>
+      answer(i % 2 ? 'des' : 'ess', i % 2 ? 'des' : 'ess', T0 + DAY + i * 1000, {
+        ...rhythm,
+        activity: 'duel',
+        sessionId: 'duel',
+        choices: ['ess', 'des'],
+      }),
+    );
+    expect(pendingDuels([...confused, ...duel], new Map(), T0 + 2 * DAY)).toEqual([]);
+  });
+
+  it('reconnaît un duel de rythme fait avec la noire en plus', () => {
+    const rhythm = { family: 'rhy', presentation: 'count' };
+    const confused = Array.from({ length: 6 }, (_, i) =>
+      answer('t', i < 3 ? 'r' : 't', T0 + i * 1000, rhythm),
+    );
+    expect(pendingDuels(confused, new Map(), T0 + DAY)[0]?.pair).toEqual(['r', 't']);
+    const duel = Array.from({ length: 16 }, (_, i) =>
+      answer(['q', 'r', 'q', 't'][i % 4]!, ['q', 'r', 'q', 't'][i % 4]!, T0 + DAY + i * 1000, {
+        ...rhythm,
+        activity: 'duel',
+        sessionId: 'duel',
+        choices: ['q', 'r', 't'],
+      }),
+    );
+    expect(pendingDuels([...confused, ...duel], new Map(), T0 + 2 * DAY)).toEqual([]);
+  });
+
+  it('programme un duel ciblé sur la cellule la plus proche après un oubli', () => {
+    const reviews = new Map(
+      ['q', 'ee', 'r', 'ssss'].map((cell) => {
+        const id = `rhy:${cell}:click`;
+        return [id, enterReview(id, T0 - 5 * DAY, 3)];
+      }),
+    );
+    reviews.set('rhy:ssss:click', applyReview(reviews.get('rhy:ssss:click')!, T0, 1));
+    expect(pendingDuels([], reviews, T0 + 1)).toEqual([
+      { context: 'rhy:click', pair: ['r', 'ssss'], reason: 'lapse', errors: 0 },
+    ]);
   });
 });

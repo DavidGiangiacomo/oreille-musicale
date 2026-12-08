@@ -1,10 +1,10 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router';
-import { competenceId, parseCompetence } from '../../core/exercise/families';
+import { competenceId } from '../../core/exercise/families';
 import { activeTimeByDay, currentStreak } from '../../core/progress/activity';
 import type { DailyPlan } from '../../core/session/daily';
 import { daysUntilDue, GRADE_LABELS, projectReviews, studyDay } from '../../core/srs';
-import { itemDescription } from '../items';
+import { competenceDescription } from '../items';
 import { stepTitle } from '../progress/labels';
 import { useJournalData } from '../progress/useJournalData';
 import { useSettings } from '../settings/settingsContext';
@@ -80,12 +80,9 @@ export function DailySummary({
           </h2>
           <ul className="flex flex-col divide-y divide-slate-200 dark:divide-slate-800">
             {summary?.reviewed.map(({ id, grade, days }) => {
-              const parsed = parseCompetence(id);
               return (
                 <li key={id} className="flex flex-wrap items-baseline justify-between gap-x-3 py-2">
-                  <span className="font-medium">
-                    {parsed ? itemDescription(parsed.family, parsed.item, parsed.presentation) : id}
-                  </span>
+                  <span className="font-medium">{competenceDescription(id)}</span>
                   <span className="text-sm">
                     {grade === null ? (
                       <span className={muted}>pas assez de réponses</span>

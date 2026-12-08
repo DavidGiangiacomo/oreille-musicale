@@ -1,10 +1,11 @@
 // Statistiques (docs/DESIGN.md §8.6 et §9.1), toutes recalculées depuis le journal.
 import type { StepDef, TrackDef } from '../curriculum';
-import { FAMILIES, competenceId, parseCompetence } from '../exercise/families';
+import { competenceId, parseCompetence } from '../exercise/families';
 import type { Attempt } from '../journal';
 import { contextOf, shiftDay, studyDay, type ReviewState } from '../srs';
 import { DAY } from '../srs/time';
-import { confusionMatrix } from './confusion';
+import { parseRhythmCompetence } from '../rhythm/bar';
+import { answerOrderOf, confusionMatrix } from './confusion';
 import type { CompetenceState, MasteryLevel } from './projection';
 
 // ——— Grille de maîtrise ———
@@ -63,14 +64,14 @@ export interface ConfusionTable {
 export function confusionTables(attempts: readonly Attempt[], at: number): ConfusionTable[] {
   const tables: ConfusionTable[] = [];
   for (const [context, rows] of confusionMatrix(attempts, at)) {
-    const family = FAMILIES[context.split(':')[0] as keyof typeof FAMILIES];
-    if (!family) continue;
+    const order = answerOrderOf(context);
+    if (order.length === 0) continue;
     const seen = new Set<string>();
     for (const [played, row] of rows) {
       seen.add(played);
       for (const answered of row.keys()) seen.add(answered);
     }
-    const answers = family.answerOrder.filter((answer) => seen.has(answer));
+    const answers = order.filter((answer) => seen.has(answer));
     const counts = answers.map((played) =>
       answers.map((answered) => rows.get(played)?.get(answered) ?? 0),
     );
@@ -145,7 +146,9 @@ export function competenceHistory(attempts: readonly Attempt[], id: string): Dai
 export function practicedCompetences(attempts: readonly Attempt[]): string[] {
   const counts = new Map<string, number>();
   for (const attempt of attempts) {
-    if (!parseCompetence(attempt.competenceId)) continue;
+    const known =
+      parseCompetence(attempt.competenceId) ?? parseRhythmCompetence(attempt.competenceId);
+    if (!known) continue;
     counts.set(attempt.competenceId, (counts.get(attempt.competenceId) ?? 0) + 1);
   }
   return [...counts.entries()]

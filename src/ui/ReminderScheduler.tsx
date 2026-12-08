@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { activeTimeByDay } from '../core/progress/activity';
 import { nextReminder } from '../core/progress/reminder';
-import { questionReviews } from '../core/session/review';
+import { practicableReviews } from '../core/session/review';
 import { dueReviews, projectReviews, studyDay } from '../core/srs';
 import { scheduleReminder } from '../platform/reminders';
 import { useJournalData } from './progress/useJournalData';
@@ -18,7 +18,7 @@ export function ReminderScheduler() {
 
   useEffect(() => {
     if (!data || !loaded) return;
-    const reviews = questionReviews(projectReviews(data.events, data.attempts));
+    const reviews = practicableReviews(projectReviews(data.events, data.attempts));
     const todayMs = activeTimeByDay(data.attempts).get(studyDay(data.readAt)) ?? 0;
     const goalMs = settings.dailyGoalMinutes * 60_000;
     const reminder = nextReminder({

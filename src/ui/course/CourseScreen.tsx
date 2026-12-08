@@ -1,12 +1,5 @@
 import { Link } from 'react-router';
-import {
-  getStep,
-  PLACEMENT_TRACKS,
-  stepsOfTrack,
-  TRACKS,
-  type StepDef,
-  type TrackDef,
-} from '../../core/curriculum';
+import { getStep, stepsOfTrack, TRACKS, type StepDef, type TrackDef } from '../../core/curriculum';
 import type { StepState, StepStatus } from '../../core/progress/projection';
 import { ProgressBar, ScreenHeader } from '../components/ScreenParts';
 import {
@@ -85,7 +78,6 @@ function TrackGrid({ track, states }: { track: TrackDef; states: Map<string, Ste
   const validated = steps.filter((step) => states.get(step.id)?.status === 'validated').length;
   const active = settings.activeTracks.includes(track.id);
   const onlyActive = active && settings.activeTracks.length === 1;
-  const hasPlacement = PLACEMENT_TRACKS.includes(track);
   // Prérequis dans d'autres parcours, tant qu'ils ne sont pas validés.
   const opensAfter = (track.unlockedBy ?? [])
     .map((id) => getStep(id))
@@ -162,14 +154,12 @@ function TrackGrid({ track, states }: { track: TrackDef; states: Map<string, Ste
           ? 'Une étape s’ouvre quand celle du dessus (élément précédent) et celle de gauche (présentation plus facile) sont validées.'
           : 'Chaque étape s’ouvre quand la précédente est validée.'}
       </p>
-      {hasPlacement && (
-        <Link
-          to={`/positionnement/${track.id}`}
-          className="text-sm font-medium underline underline-offset-4"
-        >
-          Test de positionnement : valider d’emblée ce que tu sais déjà
-        </Link>
-      )}
+      <Link
+        to={`/positionnement/${track.id}`}
+        className="text-sm font-medium underline underline-offset-4"
+      >
+        Test de positionnement : valider d’emblée ce que tu sais déjà
+      </Link>
       <label className="flex items-center gap-3 text-sm">
         <input
           type="checkbox"

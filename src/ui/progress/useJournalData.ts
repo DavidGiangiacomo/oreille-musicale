@@ -4,7 +4,8 @@ import { STEPS, type StepDef } from '../../core/curriculum';
 import type { Attempt, ProgressEvent } from '../../core/journal';
 import { activeTimeByDay, currentStreak, type Streak } from '../../core/progress/activity';
 import { activeConfusions, confusionBoost, pendingDuels } from '../../core/progress/confusion';
-import { currentStep, projectSteps, type StepState } from '../../core/progress/projection';
+import { projectSteps, type StepState } from '../../core/progress/projection';
+import { dailyStep } from '../../core/session/daily';
 import {
   daysUntilDue,
   dueReviews,
@@ -12,7 +13,7 @@ import {
   studyDay,
   type ReviewState,
 } from '../../core/srs';
-import { questionReviews } from '../../core/session/review';
+import { practicableReviews } from '../../core/session/review';
 import { journal } from '../data';
 import { useSettings } from '../settings/settingsContext';
 
@@ -53,7 +54,7 @@ export function useDailyStatus(): DailyStatus | undefined {
   return useMemo(() => {
     if (!data) return undefined;
     const now = data.readAt;
-    const reviews = questionReviews(projectReviews(data.events, data.attempts));
+    const reviews = practicableReviews(projectReviews(data.events, data.attempts));
     const stepStates = projectSteps(STEPS, data.events);
     const active = STEPS.filter((step) => settings.activeTracks.includes(step.track));
     const due = dueReviews(reviews, now);
@@ -65,7 +66,7 @@ export function useDailyStatus(): DailyStatus | undefined {
     return {
       reviews,
       stepStates,
-      current: currentStep(active, stepStates),
+      current: dailyStep(active, stepStates),
       dueCount: due.length,
       duelCount: pendingDuels(data.attempts, reviews, now).length,
       nextDueInDays: due.length === 0 ? (upcoming[0] ?? null) : null,

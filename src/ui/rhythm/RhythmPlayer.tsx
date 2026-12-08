@@ -148,7 +148,9 @@ export function RhythmPlayer({
   // Outil de test de bout en bout, absent de la version publiée.
   useEffect(() => {
     if (import.meta.env.DEV) {
-      (window as unknown as { __oreilleRythme?: string[] }).__oreilleRythme = bar.cells;
+      const debug = window as unknown as { __oreilleRythme?: string[]; __oreilleMesure?: number };
+      debug.__oreilleRythme = bar.cells;
+      debug.__oreilleMesure = (debug.__oreilleMesure ?? 0) + 1;
     }
   }, [bar]);
 

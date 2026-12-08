@@ -35,11 +35,11 @@ test('découvre les premières cellules, s’entraîne, puis valide l’étape a
   await page.goto('./#/bienvenue');
   await page.getByRole('button', { name: "C'est parti" }).click();
 
-  // Le parcours est dans la grille, sans test de positionnement, et s'ajoute à la séance.
+  // Le parcours est dans la grille, avec son test de positionnement, et s'ajoute à la séance.
   await page.goto('./#/parcours');
   const track = page.getByRole('region', { name: 'Rythme binaire' });
   await expect(track.getByText('0 / 24 étapes validées')).toBeVisible();
-  await expect(track.getByRole('link', { name: /Test de positionnement/ })).toHaveCount(0);
+  await expect(track.getByRole('link', { name: /Test de positionnement/ })).toBeVisible();
   const daily = track.getByRole('checkbox', { name: /Proposer ce parcours/ });
   await expect(daily).not.toBeChecked();
   await daily.check();

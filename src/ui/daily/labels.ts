@@ -1,4 +1,4 @@
-import type { QuestionBlock } from '../../core/session/review';
+import { blockLength, type RhythmBlock, type SessionBlock } from '../../core/session/review';
 import { ANSWERS_PER_REVIEW } from '../../core/srs';
 import { answerLabel, contextTitle, itemShort } from '../items';
 
@@ -9,20 +9,35 @@ export function inDays(days: number): string {
   return `dans ${days} jours`;
 }
 
-/** « 6M / 7m ». */
-export function pairLabel(block: QuestionBlock): string {
-  return block.choices.map((answer) => answerLabel(block.family, answer).short).join(' / ');
+/** « 6M / 7m », « Pointée, double / Syncopette ». */
+export function pairLabel(block: SessionBlock): string {
+  return block.focus.map((answer) => answerLabel(block.family, answer).short).join(' / ');
 }
 
 /** « Révisions · Intervalles ascendants », « Duel · 6M / 7m ». */
-export function blockTitle(block: QuestionBlock): string {
+export function blockTitle(block: SessionBlock): string {
   return block.kind === 'duel'
     ? `Duel · ${pairLabel(block)}`
     : `Révisions · ${contextTitle(block.family, block.presentation)}`;
 }
 
+/** Ce qu'une partie de rythme demande, en une phrase (§12.7). */
+function rhythmDescription(block: RhythmBlock): string {
+  const bars = `${block.bars.length} mesures`;
+  if (block.kind === 'duel') {
+    const helped = block.choices.length > block.focus.length ? ', avec des noires' : '';
+    return `Deux cellules seulement${helped}, ${bars}. En cas d’erreur, écoute la bonne mesure et la tienne pour comparer.`;
+  }
+  const count = block.focus.length;
+  const items = block.focus.map((cell) => itemShort('rhy', cell)).join(', ');
+  const others = block.bars.flat().some((cell) => !block.focus.includes(cell));
+  const mixed = others ? ', mêlées à d’autres' : '';
+  return `${count} cellule${count > 1 ? 's' : ''} à réviser (${items})${mixed} : ${bars}, à écrire temps par temps.`;
+}
+
 /** Ce que la séance demande, en une phrase. */
-export function blockDescription(block: QuestionBlock): string {
+export function blockDescription(block: SessionBlock): string {
+  if (block.family === 'rhy') return rhythmDescription(block);
   if (block.kind === 'duel') {
     const what = {
       int: 'intervalles',
@@ -35,7 +50,7 @@ export function blockDescription(block: QuestionBlock): string {
   }
   const count = block.focus.length;
   const items = block.focus.map((item) => itemShort(block.family, item)).join(', ');
-  const mixed = block.plan.length > count * ANSWERS_PER_REVIEW ? ', mêlés à quelques autres' : '';
+  const mixed = blockLength(block) > count * ANSWERS_PER_REVIEW ? ', mêlés à quelques autres' : '';
   const noun = {
     int: 'intervalle',
     chd: 'accord',

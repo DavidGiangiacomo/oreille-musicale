@@ -6,7 +6,7 @@ import { activeConfusions, confusionBoost, pendingDuels } from '../progress/conf
 import { currentStep, type StepState } from '../progress/projection';
 import type { Random } from '../random';
 import type { ReviewState } from '../srs';
-import { planDuel, planReview, type QuestionBlock, type ReviewPlan } from './review';
+import { blockLength, planDuel, planReview, type ReviewPlan, type SessionBlock } from './review';
 
 export const DAILY = {
   /** Duels par séance au plus. */
@@ -15,13 +15,15 @@ export const DAILY = {
   reviewQuestionSeconds: 9,
   /** Un duel prend plus de temps : écoute comparée après chaque réponse. */
   duelQuestionSeconds: 14,
+  /** Une mesure de dictée : décompte, mesure, écriture des 4 temps et feedback (s). */
+  rhythmBarSeconds: 25,
 } as const;
 
 export interface DailyPlan {
   review: ReviewPlan;
-  duels: QuestionBlock[];
-  /** Blocs de questions, dans l'ordre : révisions puis duels. */
-  blocks: QuestionBlock[];
+  duels: SessionBlock[];
+  /** Blocs de questions ou de mesures, dans l'ordre : révisions puis duels. */
+  blocks: SessionBlock[];
   /** Étape à travailler ensuite, ou null si tout est validé. */
   step: StepDef | null;
   /** Durée estimée des révisions et des duels, en minutes. */
@@ -48,14 +50,42 @@ export function planDailySession(input: DailyInput): DailyPlan {
   const duels = pendingDuels(attempts, reviews, at)
     .slice(0, DAILY.maxDuels)
     .map((duel) => planDuel(duel, random));
-  const seconds =
-    review.blocks.reduce((sum, block) => sum + block.plan.length, 0) * DAILY.reviewQuestionSeconds +
-    duels.reduce((sum, block) => sum + block.plan.length, 0) * DAILY.duelQuestionSeconds;
+  const blocks = [...review.blocks, ...duels];
+  const seconds = blocks.reduce((sum, block) => sum + blockSeconds(block), 0);
   return {
     review,
     duels,
-    blocks: [...review.blocks, ...duels],
-    step: currentStep(steps, stepStates),
+    blocks,
+    step: dailyStep(steps, stepStates),
     estimatedMinutes: Math.ceil(seconds / 60),
   };
+}
+
+function blockSeconds(block: SessionBlock): number {
+  const unit =
+    block.family === 'rhy'
+      ? DAILY.rhythmBarSeconds
+      : block.kind === 'duel'
+        ? DAILY.duelQuestionSeconds
+        : DAILY.reviewQuestionSeconds;
+  return blockLength(block) * unit;
+}
+
+/**
+ * Étape de la séance du jour (§8.7). Les parcours de rythme alternent avec les autres
+ * (§12.7) : l'étape vient du groupe travaillé le moins récemment, les autres parcours
+ * d'abord à égalité.
+ */
+export function dailyStep(
+  steps: readonly StepDef[],
+  states: ReadonlyMap<string, StepState>,
+): StepDef | null {
+  const rhythm = steps.filter((step) => step.family === 'rhy');
+  const others = steps.filter((step) => step.family !== 'rhy');
+  const fromOthers = currentStep(others, states);
+  const fromRhythm = currentStep(rhythm, states);
+  if (!fromOthers || !fromRhythm) return fromOthers ?? fromRhythm;
+  const lastActivity = (group: readonly StepDef[]) =>
+    Math.max(0, ...group.map((step) => states.get(step.id)?.lastActivityAt ?? 0));
+  return lastActivity(rhythm) < lastActivity(others) ? fromRhythm : fromOthers;
 }

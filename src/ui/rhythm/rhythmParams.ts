@@ -1,4 +1,5 @@
 import type { RhythmPresentation, Tempo } from '../../core/exercise/rendition';
+import { RHYTHM_PRESENTATIONS } from '../../core/rhythm/bar';
 import { isBinaryCell, type BinaryCell } from '../../core/rhythm/cells';
 import {
   canPlayCells,
@@ -6,8 +7,6 @@ import {
   DEFAULT_RHYTHM_SERIES_LENGTH,
   type RhythmSeriesConfig,
 } from '../../core/rhythm/series';
-
-export const RHYTHM_PRESENTATIONS: readonly RhythmPresentation[] = ['click', 'count'];
 
 export function isRhythmPresentation(value: string): value is RhythmPresentation {
   return (RHYTHM_PRESENTATIONS as readonly string[]).includes(value);

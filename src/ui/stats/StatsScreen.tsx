@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { STEPS, TRACKS } from '../../core/curriculum';
-import { parseCompetence } from '../../core/exercise/families';
-import type { FamilyId } from '../../core/exercise/question';
+import type { TrackFamily } from '../../core/exercise/question';
 import type { Presentation } from '../../core/exercise/rendition';
 import { activeTimeByDay, currentStreak } from '../../core/progress/activity';
 import { projectCompetences, projectSteps } from '../../core/progress/projection';
@@ -18,7 +17,13 @@ import {
 } from '../../core/progress/stats';
 import { projectReviews, studyDay, TARGET_RETENTION } from '../../core/srs';
 import { ScreenHeader } from '../components/ScreenParts';
-import { answerLabel, contextTitle, itemDescription, itemShort } from '../items';
+import {
+  answerLabel,
+  competenceDescription,
+  contextTitle,
+  itemDescription,
+  itemShort,
+} from '../items';
 import { useJournalData } from '../progress/useJournalData';
 import { useSettings } from '../settings/settingsContext';
 import { card, cardTitle, muted } from '../styles';
@@ -353,7 +358,7 @@ function ConfusionSection({
   const [context, setContext] = useState(tables[0]?.context ?? '');
   const [selected, setSelected] = useState<string | null>(null);
   const table = tables.find((candidate) => candidate.context === context) ?? tables[0];
-  const familyOf = (ctx: string) => ctx.split(':')[0] as FamilyId;
+  const familyOf = (ctx: string) => ctx.split(':')[0] as TrackFamily;
   const titleOf = (ctx: string) => contextTitle(familyOf(ctx), ctx.split(':')[1] as Presentation);
   const short = (ctx: string, answer: string) => answerLabel(familyOf(ctx), answer).short;
 
@@ -476,10 +481,7 @@ function ProgressSection({
 }) {
   const [id, setId] = useState(practiced[0] ?? '');
   const history = useMemo(() => competenceHistory(attempts, id), [attempts, id]);
-  const describe = (competence: string) => {
-    const parsed = parseCompetence(competence);
-    return parsed ? itemDescription(parsed.family, parsed.item, parsed.presentation) : competence;
-  };
+  const describe = competenceDescription;
   const accuracy = history.map((point) => ({
     label: DAY_FORMAT.format(dateOf(point.day)),
     value: point.correct / point.answered,
