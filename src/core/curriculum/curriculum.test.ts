@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { BINARY_CELLS } from '../rhythm/cells';
 import { INTERVAL_CODES } from '../theory';
 import {
   buildSteps,
@@ -156,10 +157,9 @@ describe('parcours d’accords', () => {
 });
 
 describe('parcours Gammes et Modes', () => {
-  it('compte 17 gammes et 18 modes, 101 étapes au total (§7.2)', () => {
+  it('compte 17 gammes et 18 modes (§7.2)', () => {
     expect(stepsOfTrack('scales')).toHaveLength(17);
     expect(stepsOfTrack('modes')).toHaveLength(18);
-    expect(STEPS).toHaveLength(101);
   });
 
   it('écarte la mineure mélodique de la ligne descendante', () => {
@@ -199,6 +199,39 @@ describe('parcours Gammes et Modes', () => {
     expect(getStep('mod.drone.01')?.requires).toEqual(['scl.updown.02']);
     expect(contrastItems(getStep('scl.updown.06')!)).toEqual(['major', 'harmin']);
     expect(contrastItems(getStep('mod.plain.06')!)).toEqual(['phrygian']);
+  });
+});
+
+describe('parcours Rythme binaire', () => {
+  const rhythm = stepsOfTrack('rhythm');
+
+  it('compte 24 étapes, 125 au total (§12.7)', () => {
+    expect(rhythm).toHaveLength(24);
+    expect(STEPS).toHaveLength(125);
+    expect(rhythm.map((step) => step.id).slice(0, 3)).toEqual([
+      'rhy.click.01',
+      'rhy.click.02',
+      'rhy.click.03',
+    ]);
+  });
+
+  it('ajoute les cellules dans l’ordre du §12.2, toutes à la dernière colonne', () => {
+    const added = rhythm.filter((step) => step.row === 0).flatMap((step) => step.newItems);
+    expect(added).toEqual([...BINARY_CELLS]);
+    expect(getStep('rhy.count.12')?.answers).toEqual([...BINARY_CELLS]);
+    expect(getStep('rhy.click.03')?.answers).toEqual(['q', 'ee', 'r', 'ssss']);
+    for (const step of rhythm) {
+      expect(step.family).toBe('rhy');
+      expect(step.answers).toEqual(step.items);
+    }
+  });
+
+  it('s’ouvre dès le départ, le décompte seul après le métronome', () => {
+    expect(getStep('rhy.click.01')?.requires).toEqual([]);
+    expect(getStep('rhy.count.01')?.requires).toEqual(['rhy.click.01']);
+    expect(getStep('rhy.count.05')?.requires).toEqual(['rhy.count.04', 'rhy.click.05']);
+    expect(contrastItems(getStep('rhy.click.10')!)).toEqual(['ee', 'ssss']);
+    expect(contrastItems(getStep('rhy.click.11')!)).toEqual(['r']);
   });
 });
 

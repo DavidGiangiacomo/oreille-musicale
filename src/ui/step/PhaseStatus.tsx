@@ -10,13 +10,26 @@ import { muted, primaryButton, secondaryButton } from '../styles';
 
 const percent = (value: number) => `${Math.round(value * 100)} %`;
 
-/** Comparaison : objectif de 8 bonnes réponses sur les 10 dernières. */
-export function ContrastStatus({ results }: { results: readonly StepResult[] }) {
+/**
+ * Comparaison : objectif de 8 bonnes réponses sur les 10 dernières, ou de 8 temps justes
+ * sur les 10 derniers en rythme (§12.7).
+ */
+export function ContrastStatus({
+  results,
+  beats = false,
+}: {
+  results: readonly StepResult[];
+  beats?: boolean;
+}) {
   const recent = results.slice(-10).filter((result) => result.correct).length;
+  const s = recent > 1 ? 's' : '';
   return (
     <p className={`text-sm ${muted}`}>
-      Comparaison : {recent} bonne{recent > 1 ? 's' : ''} réponse{recent > 1 ? 's' : ''} sur les 10
-      dernières (objectif : 8).
+      Comparaison :{' '}
+      {beats
+        ? `${recent} temps juste${s} sur les 10 derniers`
+        : `${recent} bonne${s} réponse${s} sur les 10 dernières`}{' '}
+      (objectif : 8).
     </p>
   );
 }
@@ -34,6 +47,9 @@ export function TrainingStatus({
   const readiness = trainingReadiness(step, results);
   const difficulty = trainingDifficulty(results);
   const remaining = READINESS.window - results.length;
+  // En rythme, les compteurs portent sur les temps des mesures (§12.7).
+  const beats = step.family === 'rhy';
+  const s = remaining > 1 ? 's' : '';
   return (
     <section
       aria-label="Avant le test"
@@ -47,12 +63,13 @@ export function TrainingStatus({
         <p className="text-base font-semibold">Tu es prêt pour le test !</p>
       ) : readiness.recentAccuracy === null ? (
         <p>
-          Encore {remaining} réponse{remaining > 1 ? 's' : ''} avant de mesurer ta réussite
-          (objectif : {percent(READINESS.minAccuracy)} sur les {READINESS.window} dernières).
+          Encore {beats ? `${remaining} temps` : `${remaining} réponse${s}`} avant de mesurer ta
+          réussite (objectif : {percent(READINESS.minAccuracy)} sur les {READINESS.window}{' '}
+          {beats ? 'derniers' : 'dernières'}).
         </p>
       ) : (
         <p>
-          Réussite sur les {READINESS.window} dernières réponses :{' '}
+          Réussite sur les {READINESS.window} {beats ? 'derniers temps' : 'dernières réponses'} :{' '}
           <strong>{percent(readiness.recentAccuracy)}</strong> (objectif :{' '}
           {percent(READINESS.minAccuracy)}).
         </p>
@@ -68,9 +85,13 @@ export function TrainingStatus({
       </ul>
       {difficulty !== 'normal' && (
         <p className={muted}>
-          {difficulty === 'easier'
-            ? 'Questions facilitées : tempo lent et registre resserré, le temps de retrouver tes repères.'
-            : 'Questions corsées : registre élargi et tempo rapide, puisque tout va bien.'}
+          {beats
+            ? difficulty === 'easier'
+              ? 'Mesures facilitées : tempo lent, le temps de retrouver tes repères.'
+              : 'Mesures corsées : tempo rapide, puisque tout va bien.'
+            : difficulty === 'easier'
+              ? 'Questions facilitées : tempo lent et registre resserré, le temps de retrouver tes repères.'
+              : 'Questions corsées : registre élargi et tempo rapide, puisque tout va bien.'}
         </p>
       )}
       <button

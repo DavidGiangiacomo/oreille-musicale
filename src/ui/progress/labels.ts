@@ -81,6 +81,9 @@ export function stepSubtitle(step: StepDef): string {
       ? `Révision : ${newItemsLabel(step).toLowerCase()}`
       : `Nouveau : ${newItemsLabel(step)}`;
   }
+  if (step.family === 'rhy') {
+    return `${step.column === 1 ? 'Premières cellules' : 'Nouveau'} : ${newItemsLabel(step)}`;
+  }
   const prefix = step.column === 1 ? 'Premiers repères' : 'Nouveau';
   // Gammes et modes : leur nom suffit, l'abréviation de la grille n'apporterait rien.
   if (step.family === 'scl' || step.family === 'mod') return `${prefix} : ${newItemsLabel(step)}`;

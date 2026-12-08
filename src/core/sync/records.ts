@@ -11,17 +11,31 @@ import type { Attempt, ProgressEvent, SessionRecord, Settings } from '../journal
 
 /**
  * Version du format des enregistrements, à incrémenter s'il change de façon
- * incompatible. 2 : réponses de rythme, une par temps d'une mesure (§12.8).
+ * incompatible. 2 : rythme (§12.8), avec ses réponses (une par temps d'une mesure),
+ * son réglage de syllabes et son parcours.
  */
 export const SYNC_FORMAT = 2;
 
 /**
- * Format de chaque enregistrement : le plus ancien qui le décrit. Les réponses de
- * rythme passent au format 2, qu'une version antérieure de l'appli met de côté sans
- * les perdre ; tout le reste garde le format 1 et reste lisible partout.
+ * Format de chaque enregistrement : le plus ancien qui le décrit. Ce qui concerne
+ * le rythme passe au format 2, qu'une version antérieure de l'appli met de côté sans
+ * le perdre, puis relit une fois à jour ; tout le reste garde le format 1 et reste
+ * lisible partout. Une version antérieure ignorerait sinon le réglage de syllabes,
+ * et toute la liste des parcours actifs dès qu'elle contient le rythme.
  */
 export function recordFormat(record: SyncRecord): number {
-  return record.kind === 'attempt' && record.value.beat !== undefined ? 2 : 1;
+  switch (record.kind) {
+    case 'attempt':
+      return record.value.beat !== undefined ? 2 : 1;
+    case 'setting': {
+      const { field, value } = record.value;
+      const rhythmTrack =
+        field === 'activeTracks' && Array.isArray(value) && value.includes('rhythm');
+      return field === 'rhythmSyllables' || rhythmTrack ? 2 : 1;
+    }
+    default:
+      return 1;
+  }
 }
 
 /**
@@ -38,6 +52,7 @@ export const SYNCED_SETTINGS = [
   'dailyGoalMinutes',
   'showLandmarks',
   'landmarks',
+  'rhythmSyllables',
   'onboardingDone',
 ] as const satisfies readonly (keyof Settings)[];
 

@@ -1,14 +1,23 @@
 // Déroulé d'une étape (docs/DESIGN.md §7.3 et §7.5) : découverte, comparaison,
 // entraînement, validation. Fonctions pures ; l'interface enchaîne les phases.
-import { contrastItems, type StepDef, type StepPhase } from '../curriculum';
+import { contrastItems, trackAnswers, type StepDef, type StepPhase } from '../curriculum';
 import { answersFor, createQuestion, FAMILIES, type Question } from '../exercise/families';
-import type { Difficulty, Generation, Sound } from '../exercise/question';
+import type { Difficulty, FamilyId, Generation, Sound } from '../exercise/question';
 import { selectWithFocus, type AskedItem } from '../exercise/selection';
 import type { Random } from '../random';
 import { arrange, spread } from './plan';
 
 export { longestRun } from './plan';
 export type { Difficulty } from '../exercise/question';
+
+/**
+ * Famille des questions d'une étape. Les étapes de rythme posent des mesures, pas
+ * des questions isolées : leur déroulé est dans core/rhythm/step.
+ */
+function questionFamily(step: StepDef): FamilyId {
+  if (step.family === 'rhy') throw new Error(`Étape de rythme : ${step.id}`);
+  return step.family;
+}
 
 /** Une réponse donnée pendant une étape : l'élément joué et la réussite. */
 export interface StepResult {
@@ -45,7 +54,7 @@ export function itemsFor(step: StepDef, phase: StepPhase): string[] {
 
 /** Réponses proposées pendant une phase, dans l'ordre des boutons. */
 export function choicesFor(step: StepDef, phase: StepPhase): string[] {
-  return answersFor(step.family, itemsFor(step, phase));
+  return trackAnswers(step.family, itemsFor(step, phase));
 }
 
 /** La comparaison s'arrête après 8 bonnes réponses sur les 10 dernières, ou 20 questions. */
@@ -99,7 +108,7 @@ export function trainingDifficulty(results: readonly StepResult[]): Difficulty {
 
 /** Registre et tempo selon la difficulté : resserré et lent, ou élargi et rapide. */
 export function generationFor(step: StepDef, difficulty: Difficulty): Generation {
-  return FAMILIES[step.family].generationFor(step.generation, difficulty);
+  return FAMILIES[questionFamily(step)].generationFor(step.generation, difficulty);
 }
 
 /** Longueur du test : 4 questions par élément, entre 12 et 30. */
@@ -180,10 +189,11 @@ export function nextStepQuestion(options: StepQuestionOptions): Question {
   if (!item) throw new Error('Test : élément prévu manquant');
   const { range, tempo } =
     phase === 'train' ? generationFor(step, trainingDifficulty(phaseResults)) : step.generation;
-  return createQuestion(step.family, {
+  const family = questionFamily(step);
+  return createQuestion(family, {
     item,
     presentation: step.presentation,
-    choices: answersFor(step.family, items),
+    choices: answersFor(family, items),
     range,
     tempo,
     previousAnchor,
@@ -198,13 +208,14 @@ export function discoveryExamples(
   random: Random,
   count = 4,
 ): Question[] {
+  const family = questionFamily(step);
   const examples: Question[] = [];
   let previous: number | null = null;
   for (let i = 0; i < count; i++) {
-    const question = createQuestion(step.family, {
+    const question = createQuestion(family, {
       item,
       presentation: step.presentation,
-      choices: answersFor(step.family, [item]),
+      choices: answersFor(family, [item]),
       range: step.generation.range,
       previousAnchor: previous,
       random,
@@ -225,15 +236,16 @@ export function comparisonExamples(
   items: readonly string[],
   random: Random,
 ): Sound[] {
-  const family = FAMILIES[step.family];
+  const id = questionFamily(step);
+  const family = FAMILIES[id];
   const anchorItem = family.comparisonAnchor(items);
   const sounds: Sound[] = [];
   let previous: number | null = null;
   for (let round = 0; round < 2; round++) {
-    const anchor = createQuestion(step.family, {
+    const anchor = createQuestion(id, {
       item: anchorItem,
       presentation: step.presentation,
-      choices: answersFor(step.family, [anchorItem]),
+      choices: answersFor(id, [anchorItem]),
       range: step.generation.range,
       previousAnchor: previous,
       random,

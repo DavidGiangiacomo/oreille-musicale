@@ -11,6 +11,7 @@ import { midiOf, type NoteName } from '../theory';
 import {
   attackPositions,
   endsSounding,
+  isBinaryCell,
   POSITIONS_PER_BEAT,
   slotsOf,
   sortCells,
@@ -72,6 +73,18 @@ export interface RhythmBar {
 
 export function rhythmCompetenceId(cell: BinaryCell, presentation: RhythmPresentation): string {
   return `rhy:${cell}:${presentation}`;
+}
+
+const RHYTHM_PRESENTATIONS: readonly RhythmPresentation[] = ['click', 'count'];
+
+/** « rhy:des:click » → la cellule et la présentation, ou null pour une autre compétence. */
+export function parseRhythmCompetence(
+  id: string,
+): { cell: BinaryCell; presentation: RhythmPresentation } | null {
+  const [family, cell, presentation, ...rest] = id.split(':');
+  if (family !== 'rhy' || rest.length > 0 || cell === undefined || !isBinaryCell(cell)) return null;
+  if (!RHYTHM_PRESENTATIONS.includes(presentation as RhythmPresentation)) return null;
+  return { cell, presentation: presentation as RhythmPresentation };
 }
 
 /** Durée d'un temps, en secondes. */
@@ -240,6 +253,8 @@ export interface RhythmBarOptions {
   previous?: { cells: readonly BinaryCell[]; midi: number } | null;
   /** Tempo imposé (sinon tiré dans la plage du réglage). */
   bpm?: number;
+  /** Cellules jouées dans l'ordre donné, qui doit être jouable (exemples de découverte). */
+  fixedOrder?: boolean;
 }
 
 /** Une mesure de 4 temps (§12.4). */
@@ -252,7 +267,12 @@ export function createRhythmBar(options: RhythmBarOptions): RhythmBar {
   const missing = options.cells.find((cell) => !choices.includes(cell));
   if (missing) throw new Error(`« ${missing} » ne fait pas partie des réponses`);
 
-  const cells = arrangeBar(options.cells, { random, choices, previous: previous?.cells });
+  if (options.fixedOrder && !isPlayableBar(options.cells)) {
+    throw new Error(`Mesure impossible à jouer : ${options.cells.join(' ')}`);
+  }
+  const cells = options.fixedOrder
+    ? [...options.cells]
+    : arrangeBar(options.cells, { random, choices, previous: previous?.cells });
   const [low, high] = BPM_RANGES[tempo];
   const bpm = options.bpm ?? randomInt(random, low, high);
   const notes = RHYTHM_NOTES.filter((name) => midiOf(name) !== previous?.midi);

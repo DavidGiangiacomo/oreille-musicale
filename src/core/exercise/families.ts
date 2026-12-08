@@ -28,7 +28,7 @@ import {
   intervalSoundFrom,
   type IntervalQuestion,
 } from './intervalQuestion';
-import type { Difficulty, FamilyId, Generation, Sound } from './question';
+import type { Difficulty, FamilyId, Generation, Sound, TrackFamily } from './question';
 import {
   createScaleQuestion,
   DEFAULT_TONIC_RANGE,
@@ -266,7 +266,11 @@ export function createQuestion(family: FamilyId, options: QuestionOptions): Ques
 }
 
 /** Identifiant d'une compétence : famille, élément, présentation (§7.1). */
-export function competenceId(family: FamilyId, item: string, presentation: Presentation): string {
+export function competenceId(
+  family: TrackFamily,
+  item: string,
+  presentation: Presentation,
+): string {
   return `${family}:${item}:${presentation}`;
 }
 

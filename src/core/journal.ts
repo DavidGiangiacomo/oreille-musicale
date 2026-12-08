@@ -157,9 +157,13 @@ export interface Settings {
   showLandmarks: boolean;
   /** Repères personnels, par intervalle et sens : { « M3:asc » : « Kumbaya » }. */
   landmarks: Record<string, string>;
+  /** Syllabes sous les cellules rythmiques (§12.8) : Takadimi, ou aucune. */
+  rhythmSyllables: RhythmSyllables;
   /** Premier lancement terminé (test audio, notation). */
   onboardingDone: boolean;
 }
+
+export type RhythmSyllables = 'takadimi' | 'none';
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = {
   noteNames: 'fr',
@@ -174,6 +178,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   theme: 'system',
   showLandmarks: true,
   landmarks: {},
+  rhythmSyllables: 'takadimi',
   onboardingDone: false,
 };
 
@@ -184,6 +189,7 @@ const KNOWN_TRACKS: readonly TrackId[] = [
   'inversions',
   'scales',
   'modes',
+  'rhythm',
 ];
 
 const LANDMARK_KEY = /^(m2|M2|m3|M3|P4|TT|P5|m6|M6|m7|M7|P8):(asc|desc)$/;
@@ -245,6 +251,7 @@ export function normalizeSettings(stored: unknown): Settings {
     theme: oneOf(raw.theme, ['system', 'light', 'dark'], d.theme),
     showLandmarks: typeof raw.showLandmarks === 'boolean' ? raw.showLandmarks : d.showLandmarks,
     landmarks: normalizeLandmarks(raw.landmarks),
+    rhythmSyllables: oneOf(raw.rhythmSyllables, ['takadimi', 'none'], d.rhythmSyllables),
     onboardingDone: raw.onboardingDone === true,
   };
 }

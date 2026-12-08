@@ -8,6 +8,12 @@ export type FamilyId = 'int' | 'chd' | 'inv' | 'scl' | 'mod';
 
 export const FAMILY_IDS: readonly FamilyId[] = ['int', 'chd', 'inv', 'scl', 'mod'];
 
+/**
+ * Famille des éléments d'un parcours : une famille de questions, ou le rythme
+ * (§12), dont chaque question est une mesure jugée temps par temps.
+ */
+export type TrackFamily = FamilyId | 'rhy';
+
 /** Notes orthographiées, hauteurs MIDI et événements à jouer. */
 export interface Sound {
   notes: NoteName[];

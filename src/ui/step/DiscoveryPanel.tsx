@@ -1,4 +1,4 @@
-import type { StepDef, StepPhase } from '../../core/curriculum';
+import type { QuestionStep, StepPhase } from '../../core/curriculum';
 import type { FamilyId } from '../../core/exercise/question';
 import { sequenceEvents } from '../../core/exercise/intervalQuestion';
 import type { Sound } from '../../core/exercise/question';
@@ -41,7 +41,7 @@ export function DiscoveryPanel({
   onListen,
   onContinue,
 }: {
-  step: StepDef;
+  step: QuestionStep;
   random: Random;
   nextPhase: StepPhase;
   onListen: () => void;
