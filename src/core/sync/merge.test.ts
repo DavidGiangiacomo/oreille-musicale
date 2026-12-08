@@ -180,4 +180,13 @@ describe('enregistrements échangés', () => {
     });
     expect(SYNC_FORMAT).toBe(2);
   });
+
+  it('met le réglage de syllabes et un parcours de rythme actif au format 2', () => {
+    const change = (field: SettingChange['field'], value: unknown) =>
+      envelope({ kind: 'setting', value: { field, value, at: 1, device: 'a' } }).v;
+    expect(change('rhythmSyllables', 'none')).toBe(2);
+    expect(change('activeTracks', ['intervals', 'rhythm'])).toBe(2);
+    expect(change('activeTracks', ['intervals', 'triads'])).toBe(1);
+    expect(change('tempo', 'slow')).toBe(1);
+  });
 });

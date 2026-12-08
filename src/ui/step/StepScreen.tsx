@@ -1,7 +1,13 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { CURRICULUM_VERSION, getStep, type StepDef, type StepPhase } from '../../core/curriculum';
+import {
+  CURRICULUM_VERSION,
+  getStep,
+  isQuestionStep,
+  type QuestionStep,
+  type StepPhase,
+} from '../../core/curriculum';
 import { competenceId, parseCompetence, type Question } from '../../core/exercise/families';
 import type { AskedItem } from '../../core/exercise/selection';
 import {
@@ -37,16 +43,11 @@ import { ProgressBar, SaveFailedAlert, ScreenHeader } from '../components/Screen
 import { DiscoveryPanel } from './DiscoveryPanel';
 import { ContrastStatus, TrainingStatus } from './PhaseStatus';
 import { PhaseTracker } from './PhaseTracker';
+import { RhythmStepRun } from '../rhythm/RhythmStepRun';
+import { lastPhase, type EventInput } from './stepEvents';
 import { TestResultPanel } from './TestResultPanel';
 
 type QuestionPhase = Exclude<StepPhase, 'discover'>;
-
-/** Événement à enregistrer, sans ce que l'écran ajoute lui-même (identifiant, date, étape). */
-type EventInput = ProgressEvent extends infer E
-  ? E extends ProgressEvent
-    ? Omit<E, 'id' | 'at' | 'stepId'>
-    : never
-  : never;
 
 type Stage =
   | { kind: 'overview' }
@@ -89,12 +90,24 @@ export function StepScreen() {
       />
     );
   }
+  const validated = state.status === 'validated';
+  if (!isQuestionStep(step)) {
+    return (
+      <RhythmStepRun
+        key={step.id}
+        step={step}
+        initial={data}
+        validated={validated}
+        progress={progress}
+      />
+    );
+  }
   return (
     <StepRun
       key={step.id}
       step={step}
       initial={data}
-      validated={state.status === 'validated'}
+      validated={validated}
       progress={progress}
       boost={boost}
     />
@@ -118,12 +131,6 @@ function toAsked(attempt: Attempt): AskedItem<string> | null {
   return parsed ? { item: parsed.item, correct: attempt.correct } : null;
 }
 
-function lastPhase(events: readonly ProgressEvent[]): { phase: StepPhase; at: number } | null {
-  const started = events.filter((event) => event.type === 'phase_started');
-  const last = started.at(-1);
-  return last && last.type === 'phase_started' ? { phase: last.phase, at: last.at } : null;
-}
-
 function StepRun({
   step,
   initial,
@@ -131,7 +138,7 @@ function StepRun({
   progress,
   boost,
 }: {
-  step: StepDef;
+  step: QuestionStep;
   initial: { events: ProgressEvent[]; attempts: Attempt[] };
   validated: boolean;
   progress: Progress;

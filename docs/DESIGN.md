@@ -1131,7 +1131,7 @@ La pulsation est un savoir-faire moteur, pas un souvenir à rappeler : elle n'en
 - Rythme binaire est disponible dès le départ : il ne suppose aucune connaissance des hauteurs. Rythme ternaire se débloque à la colonne 3 de la ligne `click` en binaire. Aucun des deux n'est actif par défaut : on les ajoute depuis l'écran Parcours.
 - **Compétences** : `rhy:des:click`, `rh6:qe:count`, `rhy:ess:tap`.
 - **Une question, plusieurs réponses** : une mesure fait entendre plusieurs temps, chacun jugé pour sa propre compétence. Les compteurs des §7.3 et §8 (8 bonnes sur 10, 4 questions par réponse au test, 3 passages par compétence due, duels de 10 questions) comptent donc des **temps**, pas des mesures ; une révision ou un duel prend autant de mesures qu'il faut, la dernière complétée par des cellules acquises.
-- **Phases** (§7.3) : en découverte, la nouvelle cellule alterne avec des noires (« noire, nouvelle, noire, nouvelle ») à des tempos différents, avec son nom, sa notation et ses syllabes ; puis elle alterne avec sa voisine. La comparaison fait entendre des mesures faites de ces deux cellules.
+- **Phases** (§7.3) : en découverte, la nouvelle cellule alterne avec des noires (« noire, nouvelle, noire, nouvelle ») à des tempos différents, avec son nom, sa notation et ses syllabes ; puis elle alterne avec sa voisine. La comparaison fait entendre des mesures faites de ces deux cellules ; quand elles ne suffisent pas à faire une mesure jouable (tenue et soupir, tenue-croche et demi-soupir-croche), la noire s'y ajoute. Chaque mesure de comparaison et d'entraînement contient au moins une nouvelle cellule ; l'ajustement de l'entraînement (§7.5) joue sur le tempo. Le test reprend le plan des autres étapes, complété jusqu'à une mesure entière.
 - **Note automatique** (§8.3) : le temps de réponse d'une mesure, de la fin de l'écoute à la validation, est réparti entre ses temps ; référence de départ : 2 s par temps.
 - **Matrice de confusion et duels** (§8.6) : par temps (cellule jouée → cellule répondue) ; un duel fait entendre des mesures faites des deux cellules seulement.
 - **Séance du jour** (§8.7) : les parcours de rythme y alternent avec les autres parcours actifs, après la série de pulsation (§12.6).
@@ -1175,7 +1175,7 @@ interface Attempt {
 
 Ordre proposé, du moins risqué au plus risqué :
 
-1. **Dictée binaire**, lignes `click` et `count` : métronome, génération des mesures, notation, réponses par temps. L'entraînement libre vient d'abord (carte « Dictée rythmique » de l'accueil, sur les cellules de son choix) ; le parcours, les révisions, les duels et le positionnement suivent.
+1. **Dictée binaire**, lignes `click` et `count` : métronome, génération des mesures, notation, réponses par temps. L'entraînement libre vient d'abord (carte « Dictée rythmique » de l'accueil, sur les cellules de son choix), puis le parcours Rythme binaire et le réglage des syllabes ; les révisions, les duels, la séance du jour et le positionnement suivent. D'ici là, une cellule validée entre bien en révision, mais ne se révise qu'en dictée (révisions implicites, §8.5) : la séance de révision ne compte ni ne pose encore les cellules dues.
 2. **Ternaire** et ligne `melody`.
 3. **Prototype des frappes**, puis **pulsation intérieure** et **écho tapé**.
 

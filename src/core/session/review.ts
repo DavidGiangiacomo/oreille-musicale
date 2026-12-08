@@ -60,6 +60,17 @@ export function distractorCount(focusQuestions: number): number {
 }
 
 /**
+ * Cartes qu'une séance de révision sait poser : celles des familles de questions. Les
+ * cellules rythmiques entrent en révision à la validation de leur étape (§12.7), mais
+ * ne se révisent pour l'instant qu'en dictée (révisions implicites, §8.5).
+ */
+export function questionReviews(
+  reviews: ReadonlyMap<string, ReviewState>,
+): Map<string, ReviewState> {
+  return new Map([...reviews].filter(([id]) => parseCompetence(id) !== null));
+}
+
+/**
  * Plan d'une séance de révision (§8.4) :
  * 1. les compétences dues, fragiles d'abord puis les plus menacées, 8 au plus ;
  * 2. regroupées par contexte de réponse ;
@@ -74,7 +85,7 @@ export function planReview(
   options: { maxDue?: number; boost?: (context: string) => ReadonlyMap<string, number> } = {},
 ): ReviewPlan {
   const { maxDue = REVIEW.maxDue, boost } = options;
-  const due = dueReviews(reviews, at).filter((s) => parseCompetence(s.competenceId));
+  const due = dueReviews(questionReviews(reviews), at);
   const selected = due.slice(0, maxDue);
 
   // Compétences acquises, par contexte : famille et présentation.

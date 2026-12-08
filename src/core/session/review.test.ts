@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createRandom } from '../random';
 import { applyReview, DAY, enterReview, type ReviewState } from '../srs';
 import { longestRun } from './plan';
-import { blockQuestion, distractorCount, planDuel, planReview } from './review';
+import { blockQuestion, distractorCount, planDuel, planReview, questionReviews } from './review';
 
 const T0 = new Date(2026, 10, 20, 10).getTime();
 
@@ -14,7 +14,23 @@ function reviewsOf(ids: string[], grade: 2 | 3 = 3): Map<string, ReviewState> {
 
 const asc = ['M3', 'P5', 'P8', 'P4', 'm3'].map((item) => `int:${item}:asc`);
 
+describe('questionReviews', () => {
+  it('écarte les cellules rythmiques, qui n’ont pas de séance de révision', () => {
+    const reviews = reviewsOf([...asc, 'rhy:ee:click', 'rhy:q:count']);
+    expect([...questionReviews(reviews).keys()]).toEqual(asc);
+  });
+});
+
 describe('planReview', () => {
+  it('ignore les cellules rythmiques dues', () => {
+    const plan = planReview(
+      reviewsOf(['rhy:ee:click', 'int:M3:asc']),
+      T0 + 3 * DAY,
+      createRandom(1),
+    );
+    expect(plan.dueIds).toEqual(['int:M3:asc']);
+  });
+
   it('ne propose rien avant l’échéance', () => {
     const plan = planReview(reviewsOf(asc), T0 + DAY, createRandom(1));
     expect(plan).toEqual({ blocks: [], dueIds: [], postponed: 0 });

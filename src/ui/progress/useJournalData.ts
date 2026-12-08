@@ -12,6 +12,7 @@ import {
   studyDay,
   type ReviewState,
 } from '../../core/srs';
+import { questionReviews } from '../../core/session/review';
 import { journal } from '../data';
 import { useSettings } from '../settings/settingsContext';
 
@@ -52,7 +53,7 @@ export function useDailyStatus(): DailyStatus | undefined {
   return useMemo(() => {
     if (!data) return undefined;
     const now = data.readAt;
-    const reviews = projectReviews(data.events, data.attempts);
+    const reviews = questionReviews(projectReviews(data.events, data.attempts));
     const stepStates = projectSteps(STEPS, data.events);
     const active = STEPS.filter((step) => settings.activeTracks.includes(step.track));
     const due = dueReviews(reviews, now);

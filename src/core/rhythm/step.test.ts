@@ -1,0 +1,143 @@
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import { getStep, stepsOfTrack, type StepDef } from '../curriculum';
+import { createRandom } from '../random';
+import { phasesOf, testLength } from '../session/step';
+import { isPlayableBar } from './bar';
+import {
+  askedBeats,
+  beatResults,
+  comparisonBar,
+  createRhythmTestPlan,
+  discoveryBars,
+  nextRhythmBar,
+  rhythmChoices,
+  rhythmTempo,
+  type RhythmPhase,
+} from './step';
+
+const step = (id: string) => getStep(id) as StepDef;
+
+describe('cellules proposées', () => {
+  it('ajoute la noire quand les cellules comparées ne font pas une mesure', () => {
+    expect(rhythmChoices(step('rhy.click.02'), 'contrast')).toEqual(['q', 'r']);
+    expect(rhythmChoices(step('rhy.click.11'), 'contrast')).toEqual(['q', 'r', 't']);
+    expect(rhythmChoices(step('rhy.click.12'), 'contrast')).toEqual(['q', 're', 'te']);
+    expect(rhythmChoices(step('rhy.click.10'), 'contrast')).toEqual(['ee', 'ssss', 'e3']);
+    expect(rhythmChoices(step('rhy.count.04'), 'train')).toEqual(['q', 'ee', 'r', 'ssss', 'ess']);
+    expect(phasesOf(step('rhy.click.01'))).toEqual(['discover', 'train', 'test']);
+  });
+});
+
+describe('mesures d’une étape', () => {
+  const rhythmSteps = stepsOfTrack('rhythm');
+
+  it('jouables, dans les cellules de la phase, avec une cellule nouvelle à chaque mesure', () => {
+    fc.assert(
+      fc.property(
+        fc.integer(),
+        fc.constantFrom(...rhythmSteps),
+        fc.constantFrom<RhythmPhase>('contrast', 'train'),
+        (seed, current, phase) => {
+          const random = createRandom(seed);
+          const choices = rhythmChoices(current, phase);
+          let previous = null;
+          for (let i = 0; i < 5; i++) {
+            const bar = nextRhythmBar({
+              step: current,
+              phase,
+              history: [],
+              phaseResults: [],
+              random,
+              previous,
+            });
+            expect(isPlayableBar(bar.cells)).toBe(true);
+            expect(bar.cells.every((cell) => choices.includes(cell))).toBe(true);
+            expect(bar.choices).toEqual(choices);
+            expect(bar.presentation).toBe(current.presentation);
+            expect(bar.cells.some((cell) => current.newItems.includes(cell))).toBe(true);
+            previous = { cells: bar.cells, midi: bar.midi };
+          }
+        },
+      ),
+      { numRuns: 200 },
+    );
+  });
+
+  it('ralentit ou accélère l’entraînement selon les 10 derniers temps', () => {
+    const results = (correct: number) =>
+      Array.from({ length: 10 }, (_, i) => ({ item: 'q', correct: i < correct }));
+    expect(rhythmTempo('train', results(5))).toBe('slow');
+    expect(rhythmTempo('train', results(8))).toBe('normal');
+    expect(rhythmTempo('train', results(10))).toBe('fast');
+    expect(rhythmTempo('test', results(10))).toBe('normal');
+  });
+
+  it('joue au test les mesures prévues, en mesures entières', () => {
+    fc.assert(
+      fc.property(fc.integer(), fc.constantFrom(...rhythmSteps), (seed, current) => {
+        const random = createRandom(seed);
+        const plan = createRhythmTestPlan(current, random);
+        expect(plan.length).toBe(Math.ceil(testLength(current) / 4));
+        expect(plan.every((bar) => bar.length === 4)).toBe(true);
+        const planned = plan.flat();
+        for (const cell of current.newItems) {
+          expect(planned.filter((c) => c === cell).length).toBeGreaterThanOrEqual(2);
+        }
+        const bar = nextRhythmBar({
+          step: current,
+          phase: 'test',
+          history: [],
+          phaseResults: [],
+          random,
+          previous: null,
+          planned: plan[0]!,
+        });
+        expect(bar.choices).toEqual(current.answers);
+      }),
+      { numRuns: 100 },
+    );
+  });
+});
+
+describe('découverte', () => {
+  it('alterne la nouvelle cellule avec des noires, lente puis modérée puis rapide', () => {
+    const bars = discoveryBars(step('rhy.click.11'), 't', createRandom(3));
+    expect(bars.map((bar) => bar.cells)).toEqual(Array(3).fill(['q', 't', 'q', 't']));
+    expect(bars.map((bar) => bar.tempo)).toEqual(['slow', 'normal', 'fast']);
+    expect(bars[0]!.bpm).toBeLessThan(bars[2]!.bpm);
+    expect(comparisonBar(step('rhy.count.11'), 't', 'r', createRandom(4)).cells).toEqual([
+      'q',
+      't',
+      'q',
+      'r',
+    ]);
+  });
+});
+
+describe('journal d’une étape', () => {
+  it('relit les temps entendus et compte une réponse par temps', () => {
+    expect(
+      askedBeats([
+        { competenceId: 'rhy:des:click', correct: true },
+        { competenceId: 'int:M3:asc', correct: false },
+        { competenceId: 'rhy:zz:click', correct: true },
+      ]),
+    ).toEqual([{ item: 'des', correct: true }]);
+    const bar = discoveryBars(step('rhy.click.02'), 'r', createRandom(1))[0]!;
+    expect(
+      beatResults(bar, {
+        answers: ['q', 'r', 'q', 'q'],
+        correct: [true, true, true, false],
+        responseTimeMs: 0,
+        replays: 0,
+        helpUsed: false,
+      }),
+    ).toEqual([
+      { item: 'q', correct: true },
+      { item: 'r', correct: true },
+      { item: 'q', correct: true },
+      { item: 'r', correct: false },
+    ]);
+  });
+});

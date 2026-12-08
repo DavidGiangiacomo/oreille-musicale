@@ -55,6 +55,15 @@ export function PreferencesPanel() {
         ]}
         onChange={(octaveConvention) => updateSettings({ octaveConvention })}
       />
+      <OptionGroup
+        legend="Syllabes rythmiques"
+        value={settings.rhythmSyllables}
+        options={[
+          { value: 'takadimi', label: 'Takadimi (ta ka di mi)' },
+          { value: 'none', label: 'Aucune' },
+        ]}
+        onChange={(rhythmSyllables) => updateSettings({ rhythmSyllables })}
+      />
       <label className="flex items-center gap-3">
         <input
           type="checkbox"

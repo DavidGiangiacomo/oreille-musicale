@@ -2,8 +2,8 @@ import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import {
   CURRICULUM_VERSION,
+  PLACEMENT_TRACKS,
   STEPS,
-  TRACKS,
   type TrackDef,
   type TrackId,
 } from '../../core/curriculum';
@@ -42,7 +42,7 @@ export function PlacementHub() {
         subtitle="Tu as déjà des bases ? Chaque test valide d’emblée les étapes que tu maîtrises, en 10 minutes au plus."
       />
       {states &&
-        TRACKS.map((track) => {
+        PLACEMENT_TRACKS.map((track) => {
           const tiers = placementTiers(
             track,
             STEPS,
@@ -98,7 +98,7 @@ type Stage =
 /** Test de positionnement d'un parcours. */
 export function PlacementScreen() {
   const { trackId = '' } = useParams();
-  const track = TRACKS.find((candidate) => candidate.id === trackId);
+  const track = PLACEMENT_TRACKS.find((candidate) => candidate.id === trackId);
   const data = useJournalData();
   if (!track) {
     return (
@@ -135,7 +135,9 @@ function PlacementRun({ track, tiers: initial }: { track: TrackDef; tiers: Place
 
   function questionFor(tierIndex: number, index: number, previous: number | null): Question {
     const tier = tiers[tierIndex] as PlacementTier;
-    return createQuestion(tier.step.family, {
+    const family = tier.step.family;
+    if (family === 'rhy') throw new Error('Pas de test de positionnement pour le rythme');
+    return createQuestion(family, {
       item: plans[tierIndex]?.[index] as string,
       presentation: tier.step.presentation,
       choices: tier.step.answers,

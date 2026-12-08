@@ -1,8 +1,9 @@
-import type { FamilyId, Generation } from '../exercise/question';
+import type { FamilyId, Generation, TrackFamily } from '../exercise/question';
 import type { Presentation } from '../exercise/rendition';
 
 /** Parcours disponibles (§7.2). */
-export type TrackId = 'intervals' | 'triads' | 'sevenths' | 'inversions' | 'scales' | 'modes';
+export type TrackId =
+  'intervals' | 'triads' | 'sevenths' | 'inversions' | 'scales' | 'modes' | 'rhythm';
 
 /** Phases d'une étape (§7.3). */
 export type StepPhase = 'discover' | 'contrast' | 'train' | 'test';
@@ -11,7 +12,7 @@ export interface StepDef {
   /** « int.asc.02 » : parcours, présentation, colonne. */
   id: string;
   track: TrackId;
-  family: FamilyId;
+  family: TrackFamily;
   /** Ligne de la grille (la présentation), à partir de 0. */
   row: number;
   /** Colonne de la grille, à partir de 1. */
@@ -34,6 +35,9 @@ export interface StepDef {
   /** Étapes à valider d'abord : celle de gauche, celle du dessus, et d'autres parcours. */
   requires: string[];
 }
+
+/** Étape dont chaque question porte sur un seul élément : tous les parcours sauf le rythme. */
+export type QuestionStep = StepDef & { family: FamilyId };
 
 export interface TrackRow {
   presentation: Presentation;
@@ -60,7 +64,7 @@ export interface TrackColumn {
 
 export interface TrackDef {
   id: TrackId;
-  family: FamilyId;
+  family: TrackFamily;
   /** Préfixe des identifiants d'étape : « int ». */
   prefix: string;
   name: string;

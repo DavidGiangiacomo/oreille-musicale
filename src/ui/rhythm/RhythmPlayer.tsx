@@ -1,12 +1,13 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { NoteEvent } from '../../core/exercise/rendition';
 import { barEvents, type BarMetrics, type BarResult, type RhythmBar } from '../../core/rhythm/bar';
-import { CELLS, syllablesOf, type BinaryCell } from '../../core/rhythm/cells';
+import { CELLS, type BinaryCell } from '../../core/rhythm/cells';
 import { audioEngine } from '../audio';
 import { answerIndexForCode, keyHint } from '../question/keys';
 import { useSettings } from '../settings/settingsContext';
 import { muted, primaryButton, secondaryButton } from '../styles';
 import { CellGlyph } from './CellGlyph';
+import { cellSyllables } from './syllables';
 
 /** Délai avant la mesure suivante après une mesure juste (passage automatique). */
 const AUTO_ADVANCE_DELAY_MS = 1200;
@@ -23,6 +24,8 @@ export interface RhythmPlayerProps {
   announcement: string;
   allowAutoAdvance?: boolean;
   nextLabel?: string;
+  /** Test : correction sans écoutes comparées, pour garder le rythme. */
+  brief?: boolean;
 }
 
 interface Draft {
@@ -39,9 +42,6 @@ function nextCursor(answers: readonly (BinaryCell | null)[], from: number): numb
   return before >= 0 ? before : Math.min(from + 1, answers.length - 1);
 }
 
-/** Syllabes Takadimi d'une cellule ; un tiret quand elle ne commence aucune note. */
-const syllables = (cell: BinaryCell) => syllablesOf(cell).join(' ') || '—';
-
 /**
  * Une dictée rythmique (§12.4) : décompte et mesure joués d'office, puis la mesure
  * s'écrit case par case avec les cellules proposées. Le temps de réponse court de
@@ -57,6 +57,7 @@ export function RhythmPlayer({
   announcement,
   allowAutoAdvance = true,
   nextLabel = 'Mesure suivante',
+  brief = false,
 }: RhythmPlayerProps) {
   const { settings } = useSettings();
   const [draft, setDraft] = useState<Draft>(() => ({
@@ -73,6 +74,7 @@ export function RhythmPlayer({
   const correctBeats = result?.correct.filter(Boolean).length ?? 0;
   const perfect = result !== null && correctBeats === bar.cells.length;
   const autoAdvancing = perfect && settings.autoAdvance && allowAutoAdvance;
+  const showSyllables = settings.rhythmSyllables === 'takadimi';
 
   function play(events: readonly NoteEvent[]) {
     return audioEngine.play(events, { instrument: settings.instrument });
@@ -340,12 +342,21 @@ export function RhythmPlayer({
             )}
           </p>
 
-          <BarRow title={perfect ? 'La mesure' : 'Bonne réponse'} cells={bar.cells} />
+          <BarRow
+            title={perfect ? 'La mesure' : 'Bonne réponse'}
+            cells={bar.cells}
+            showSyllables={showSyllables}
+          />
           {!perfect && (
-            <BarRow title="Ta réponse" cells={result.answers} correct={result.correct} />
+            <BarRow
+              title="Ta réponse"
+              cells={result.answers}
+              correct={result.correct}
+              showSyllables={showSyllables}
+            />
           )}
 
-          {!perfect && (
+          {!perfect && !brief && (
             <div className="grid gap-2 sm:grid-cols-2">
               <button type="button" className={secondaryButton} onClick={() => play(bar.events)}>
                 <span aria-hidden="true">▶ </span>Écouter la bonne
@@ -377,10 +388,12 @@ function BarRow({
   title,
   cells,
   correct,
+  showSyllables,
 }: {
   title: string;
   cells: readonly BinaryCell[];
   correct?: readonly boolean[];
+  showSyllables: boolean;
 }) {
   return (
     <div className="flex flex-col gap-1">
@@ -413,10 +426,12 @@ function BarRow({
                   </span>
                 )}
               </span>
-              <span className={`text-xs italic ${muted}`}>
-                <span className="sr-only">syllabes : </span>
-                {syllables(cell)}
-              </span>
+              {showSyllables && (
+                <span className={`text-xs italic ${muted}`}>
+                  <span className="sr-only">syllabes : </span>
+                  {cellSyllables(cell)}
+                </span>
+              )}
             </li>
           );
         })}
