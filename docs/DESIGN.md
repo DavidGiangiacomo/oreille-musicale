@@ -1,9 +1,9 @@
 # Oreille musicale — Document de conception
 
-> **Statut** : v0.9 ; version 1.0 de l'appli publiée, v2 en cours
-> **Date** : 20 novembre 2026
+> **Statut** : v0.10 ; version 1.0 de l'appli publiée, v2 en cours
+> **Date** : 8 décembre 2026
 > **Objet** : application web et Android d'entraînement de l'oreille musicale (intervalles, accords, gammes et modes), avec difficulté progressive, suivi de progression et révisions espacées.
-> **Historique** : v0.1, version initiale ; v0.2, ajout des gammes et modes, et des exercices chantés prévus en v2 ; v0.3, premières décisions (public, framework, hébergement, licence) ; v0.4, révisions recalculées depuis le journal (J3) ; v0.5, accords et renversements (J4) ; v0.6, gammes et modes (J5), décisions de #10 ; v0.7, Android et hors-ligne (J6) ; v0.8, finitions et version 1.0 (J7), exercices chantés précisés pour la v2 (notes extraites d'un intervalle ou d'un accord, chant seul, instruments plus tard) ; v0.9, synchronisation chiffrée de bout en bout, sans compte (§10.8).
+> **Historique** : v0.1, version initiale ; v0.2, ajout des gammes et modes, et des exercices chantés prévus en v2 ; v0.3, premières décisions (public, framework, hébergement, licence) ; v0.4, révisions recalculées depuis le journal (J3) ; v0.5, accords et renversements (J4) ; v0.6, gammes et modes (J5), décisions de #10 ; v0.7, Android et hors-ligne (J6) ; v0.8, finitions et version 1.0 (J7), exercices chantés précisés pour la v2 (notes extraites d'un intervalle ou d'un accord, chant seul, instruments plus tard) ; v0.9, synchronisation chiffrée de bout en bout, sans compte (§10.8) ; v0.10, rythme prévu (§12) : dictée par cellules d'un temps, écho tapé et pulsation intérieure.
 
 ## Sommaire
 
@@ -18,10 +18,11 @@
 9. [Expérience utilisateur](#9-expérience-utilisateur)
 10. [Architecture technique](#10-architecture-technique)
 11. [Évolution : exercices chantés (v2)](#11-évolution--exercices-chantés-v2)
-12. [Plan de réalisation](#12-plan-de-réalisation)
-13. [Risques](#13-risques)
-14. [Décisions et questions ouvertes](#14-décisions-et-questions-ouvertes)
-15. [Annexes](#15-annexes)
+12. [Évolution : rythme](#12-évolution--rythme)
+13. [Plan de réalisation](#13-plan-de-réalisation)
+14. [Risques](#14-risques)
+15. [Décisions et questions ouvertes](#15-décisions-et-questions-ouvertes)
+16. [Annexes](#16-annexes)
 
 ---
 
@@ -31,7 +32,7 @@
 
 Chaque élément acquis entre dans un système de **révisions espacées** (algorithme FSRS) qui le refait travailler juste avant qu'il ne soit oublié. Les erreurs alimentent une **matrice de confusion** qui déclenche des exercices ciblés entre éléments souvent confondus. Au quotidien, un seul bouton suffit : la **séance du jour** (≈ 10 min) enchaîne révisions et nouvelles notions.
 
-Une v2 ajoutera des **exercices chantés** : chanter un intervalle, l'arpège d'un accord ou une gamme, avec analyse de la voix au micro (§11).
+Une v2 ajoutera des **exercices chantés** : chanter un intervalle, l'arpège d'un accord ou une gamme, avec analyse de la voix au micro (§11). Une autre évolution ajoutera le **rythme** : dictée rythmique, écho tapé à l'écran et travail de la pulsation intérieure (§12).
 
 **Décisions structurantes**
 
@@ -66,7 +67,8 @@ Reconnaître intervalles, accords et gammes à l'oreille sert à jouer d'oreille
 ### 2.3 Non-objectifs de la v1
 
 - Exercices chantés (détection de hauteur au micro) : prévus en v2, voir §11.
-- Dictée mélodique, rythme.
+- Rythme : prévu après la v1, voir §12.
+- Dictée mélodique.
 - Écoute fonctionnelle (degrés, cadences, enchaînements d'accords) : autre piste prioritaire pour la v2.
 - Application iOS native (la PWA reste utilisable sur iPhone).
 - Comptes, synchronisation, fonctions sociales, monétisation.
@@ -139,7 +141,8 @@ Chaque fonctionnalité doit pouvoir se rattacher à l'un de ces principes.
 - Intervalles composés (au-delà de l'octave) ; modes des mineures mélodique et harmonique, gammes symétriques (par tons, diminuée), gammes bebop.
 - Réponse jouée à l'instrument ou sur un clavier MIDI.
 - Synchronisation entre appareils (compte optionnel).
-- Dictée mélodique, rythme.
+- **Rythme** : dictée rythmique, écho tapé, pulsation intérieure (§12).
+- Dictée mélodique.
 - Interface en anglais.
 
 ---
@@ -736,7 +739,7 @@ interface ProgressEvent {
 }
 
 // Non stocké en v1 : les révisions se recalculent en rejouant validations et
-// réponses (voir la décision « Révisions recalculées », §14.1).
+// réponses (voir la décision « Révisions recalculées », §15.1).
 interface ReviewLog {
   id: string;
   at: number;
@@ -982,7 +985,210 @@ Le son étant coupé pendant le chant (sauf avec un casque, §11.6), on chante d
 
 ---
 
-## 12. Plan de réalisation
+## 12. Évolution : rythme
+
+Relever un morceau ou réussir une dictée demande aussi d'entendre la **durée** des notes et de tenir une **pulsation** régulière. Cette évolution ajoute le rythme avec trois exercices que l'appli peut corriger seule : la **dictée rythmique** (entendre, puis écrire), l'**écho tapé** (entendre, puis reproduire) et la **pulsation intérieure** (garder le tempo quand le métronome se tait). Elle reprend l'existant : grilles, phases, révisions FSRS, matrice de confusion, séance du jour.
+
+### 12.1 Principes
+
+Les principes du §4 valent aussi pour le rythme ; quatre s'y ajoutent.
+
+1. **Penser par temps.** Une mesure ne s'entend pas comme une somme de durées, mais comme une suite de temps, chacun rempli d'une figure reconnue d'un bloc (deux croches, croche pointée et double…). L'élément à reconnaître est donc la **cellule d'un temps** (§12.2), comme l'intervalle pour les hauteurs. C'est le parti des méthodes qui nomment la place dans le temps, comme Takadimi (Hoffman, Pelto & White, 1996) : elles s'étendent sans effort aux contretemps et aux syncopes.
+2. **Sentir la pulsation.** Chaque mesure est précédée d'un décompte, et la découverte invite à marquer la pulsation du pied ou de la main : le mouvement change la façon dont on perçoit la mesure (Phillips-Silver & Trainor, 2005).
+3. **Retirer le métronome peu à peu.** Le clic est un échafaudage (principe 8) : sur chaque temps au début, réduit ensuite au décompte, puis absent pendant des mesures entières dans l'exercice de pulsation. On apprend à porter le tempo soi-même.
+4. **Mesurer plutôt qu'estimer.** On entend mal ses propres décalages : dans les exercices tapés, l'appli mesure chaque frappe en millisecondes et montre l'avance, le retard et la dérive du tempo.
+
+Restent hors de l'appli le travail corporel (Dalcroze) et la lecture à l'instrument ; la lecture rythmique tapée viendra en prolongement (§12.9).
+
+### 12.2 Cellules rythmiques
+
+Une **cellule** décrit un temps. En interne, le temps est découpé en 12 positions (multiple commun de 4 et de 3 : doubles croches comme triolets), qui valent chacune **attaque**, **son tenu** ou **silence**. Ce codage distingue ce que l'oreille distingue : une noire (une attaque, puis le son tenu) n'est pas une croche suivie d'un demi-soupir (le son s'arrête à mi-temps). Une note qui déborde sur le temps suivant (blanche, syncope) y laisse une cellule **tenue** : ce temps commence sans attaque, le son continue.
+
+Les codes disent la suite des figures : `q` noire, `e` croche, `s` double croche, `r` silence (sa durée complète le temps), `d` pointée, `t` tenue, `3` triolet. Les syllabes Takadimi nomment la place dans le temps : *ta* sur le temps, *di* au milieu, *ka* et *mi* entre les deux ; *ta ki da* pour une division en trois.
+
+**Binaire** (4/4 ; le temps est une noire). Colonnes du parcours :
+
+| Col. | Ajout | Code | Syllabes | Comparée à |
+|---|---|---|---|---|
+| 1 | Noire ; deux croches | `q`, `ee` | ta ; ta di | — |
+| 2 | Soupir | `r` | — | noire |
+| 3 | Quatre doubles croches | `ssss` | ta ka di mi | deux croches |
+| 4 | Croche, deux doubles | `ess` | ta di mi | quatre doubles |
+| 5 | Deux doubles, croche | `sse` | ta ka di | croche, deux doubles |
+| 6 | Demi-soupir, croche (contretemps) | `re` | di | deux croches |
+| 7 | Croche, demi-soupir | `er` | ta | noire |
+| 8 | Croche pointée, double | `des` | ta mi | croche, deux doubles |
+| 9 | Double, croche, double (syncopette) | `ses` | ta ka mi | croche pointée, double |
+| 10 | Triolet de croches | `e3` | ta ki da | deux croches, quatre doubles |
+| 11 | Tenue (blanche, ronde) | `t` | — | soupir |
+| 12 | Tenue, croche (syncope croche–noire–croche) | `te` | di | demi-soupir, croche |
+
+Les colonnes 7, 11 et 12 n'opposent que des durées : une note tenue ou un silence, à attaques égales. C'est le vrai travail de l'oreille sur la durée.
+
+**Ternaire** (6/8 ; le temps est une noire pointée, divisée en trois croches) :
+
+| Col. | Ajout | Code | Syllabes | Comparée à |
+|---|---|---|---|---|
+| 1 | Noire pointée ; trois croches | `dq`, `eee` | ta ; ta ki da | — |
+| 2 | Noire, croche | `qe` | ta da | trois croches |
+| 3 | Croche, noire | `eq` | ta ki | noire, croche |
+| 4 | Soupir pointé | `dr` | — | noire pointée |
+| 5 | Croche pointée, double, croche (sicilienne) | `dese` | ta di da | trois croches |
+| 6 | Tenue | `t` | — | soupir pointé |
+
+La notation est calculée à partir des positions : figures groupées par temps, liaisons pour les notes qui débordent. Le feedback montre aussi la mesure écrite selon l'usage (une syncope s'écrit croche, noire, croche).
+
+### 12.3 Exercices
+
+| Exercice | Déroulé | Réponse | Ce qui est vérifié |
+|---|---|---|---|
+| Dictée rythmique | Décompte, puis une mesure ; on l'écrit temps par temps | Boutons : une cellule par temps | Chaque temps |
+| Écho tapé | Décompte, la mesure modèle, puis aussitôt une mesure pour la taper | Frappes sur un grand pavé, ou au clavier | Chaque attaque, à quelques dizaines de millisecondes près |
+| Pulsation intérieure | Le métronome joue, puis se tait plusieurs mesures ; on tape chaque temps sans s'arrêter | Frappes | L'écart quand le clic revient, la dérive du tempo pendant le silence |
+
+La dictée vient en premier : elle ne demande aucune technique nouvelle (boutons, moteur audio actuel). Les exercices tapés dépendent de la mesure des latences (§12.8) et passent d'abord par un prototype.
+
+### 12.4 Dictée rythmique
+
+**Présentations**, de la plus facile à la plus difficile :
+
+| Code | Présentation | Ce qu'on entend |
+|---|---|---|
+| `click` | Avec métronome | Décompte, puis le rythme sur une seule note, avec un clic sur chaque temps |
+| `count` | Décompte seul | Décompte, puis le rythme seul : la pulsation est à porter soi-même |
+| `melody` | Mélodie | Décompte, puis le rythme porté par une courte mélodie, dont les hauteurs détournent l'attention |
+
+**Génération d'une mesure**
+
+1. **Mesure** : 4/4 en binaire, 6/8 en ternaire, une mesure par question ; 2/4, 3/4 et dictées de deux mesures au chapitre Expert.
+2. **Tempo** tiré à chaque question : 66 à 88 à la noire au tempo normal, 54 à 66 au tempo lent, 88 à 112 au rapide ; en 6/8, 44 à 60 à la noire pointée au tempo normal, et des plages proportionnelles en lent et en rapide. Le réglage de tempo et l'ajustement de la difficulté (§7.5) choisissent la plage.
+3. **Cellules** tirées temps par temps, avec les poids du §7.5. Règles : la cellule nouvelle au moins une fois par mesure en comparaison et en entraînement ; une tenue seulement après un temps qui finit sur un son, donc jamais au premier temps ; au moins deux attaques par mesure ; jamais deux fois la même mesure de suite.
+4. **Son** : une seule note, tirée entre C4 et C5, au timbre choisi. Chaque note est coupée à 90 % de sa durée écrite, pour que les attaques répétées et les silences s'entendent ; les timbres tenus (cordes, son pur) font le mieux entendre les durées.
+5. **Métronome** : un clic synthétique bref, plus aigu sur le premier temps, nettement distinct de la note. Le décompte dure une mesure : 4 clics en 4/4 ; 6 croches en 6/8, accentuées sur 1 et 4, pour faire entendre la division en trois.
+6. **Mélodie** (`melody`) : notes d'une gamme majeure ou mineure, surtout par degrés conjoints, qui commencent et finissent sur la tonique, comme les mélodies modales (§6.5).
+
+**Répondre.** La mesure s'affiche en cases, une par temps ; les boutons sont toutes les cellules de l'étape, dans l'ordre du parcours, écrites et nommées. Un bouton remplit la case en cours et passe à la suivante ; toucher une case permet de la corriger ; « Valider » termine. On peut commencer à répondre pendant l'écoute. Au clavier : chiffres pour les cellules, Retour arrière pour effacer, Entrée pour valider.
+
+```
+┌────────────────────────────────────────┐
+│ ←  Rythme · avec métronome · étape 5   │
+│ ██████████░░░░░░░░░░░░░░░░      8 / 20 │
+│                                        │
+│  4/4 · noire = 76       [ Réécouter ]  │
+│                                        │
+│  ┃ noire │ 2 cr. │   ?   │       ┃     │
+│                                        │
+│  [ noire ]   [ 2 cr. ]   [ soupir ]    │
+│  [ 4 db. ] [ cr. 2 db. ] [ 2 db. cr. ] │
+│                                        │
+│              [ Effacer ]  [ Valider ]  │
+└────────────────────────────────────────┘
+```
+
+Cases et boutons montrent les cellules écrites (en abrégé ci-dessus) ; leur nom complet s'affiche si la place le permet et sert aux lecteurs d'écran.
+
+**Feedback.** Chaque temps est marqué juste ou faux (icône et texte). Après une erreur, la bonne mesure et la sienne s'affichent l'une sous l'autre, avec leurs syllabes ; « Écouter la bonne » et « Écouter la tienne » les rejouent au même tempo, sur la même note, avec le métronome : on entend ce qu'on a écrit. **Aides** (prises en compte dans la note) : plus d'une réécoute, « Réécouter plus lentement » (aux trois quarts du tempo).
+
+### 12.5 Écho tapé
+
+Décompte, mesure modèle, puis aussitôt la mesure de l'écho, sans interruption et avec le métronome : on tape le rythme entendu sur un grand pavé (sur ordinateur, avec la barre d'espace). Aucun son à la frappe : avec la latence de sortie (100 ms et davantage avec des écouteurs Bluetooth), il arriverait en retard et ferait douter ; le pavé s'allume, c'est tout.
+
+**Évaluation**
+
+- Seules les **attaques** comptent : une frappe ne dit rien de la durée. En écho, la noire et la croche suivie d'un demi-soupir se tapent pareil, le soupir et la tenue aussi : ces cellules y forment une seule compétence, nommée d'après la première (`q`, `r`, `re`). La ligne `tap` saute donc les colonnes qui n'ajoutent qu'une durée (7, 11 et 12 en binaire, 6 en ternaire).
+- Chaque frappe, corrigée du décalage de l'appareil (calibrage ci-dessous), est appariée à l'attaque attendue la plus proche. Une attaque est **en place** à moins de min(80 ms ; 30 % de la plus courte durée de la mesure), soit 59 ms pour des doubles croches à 76 à la noire ; elle est **précise** à moins de la moitié. Ces tolérances seront réglées sur le prototype.
+- Un temps est juste quand toutes ses attaques sont en place, sans frappe en trop.
+- **Feedback** : une ligne de temps montre les attaques attendues et les frappes, chacune avec son avance ou son retard ; une tendance nette est dite en clair (« Tu es en avance d'environ 40 ms », « Tu accélères »). Écoute comparée : le modèle, puis ses propres frappes rejouées sur la même note.
+- **Note FSRS** sur les 3 passages d'une compétence due (§8.3) : 3 temps justes → *Bien*, ou *Facile* si toutes les attaques sont précises ; 2 → *Difficile* ; 0 ou 1 → *À revoir*. Le temps de réponse ne compte pas : on tape en mesure.
+
+**Calibrage.** Au premier exercice tapé, on tape 16 clics de suite à 80 à la noire ; l'écart médian entre clic et frappe devient le **décalage de l'appareil**, retranché ensuite de chaque frappe. Il réunit la latence de sortie audio, celle de l'écran tactile et la légère avance naturelle des frappes sur un clic régulier (Repp, 2005). Un calibrage trop irrégulier (écart-type au-delà de 40 ms) est à refaire. Le décalage dépend de l'appareil et de la sortie (haut-parleur, écouteurs filaires ou Bluetooth) : il n'est pas synchronisé, et l'appli propose de recalibrer quand la latence annoncée par le navigateur (`AudioContext.outputLatency`) change nettement.
+
+### 12.6 Pulsation intérieure
+
+Le métronome joue deux mesures, puis se tait plusieurs mesures ; on tape chaque temps sans s'arrêter, et le clic revient pour vérifier. Une série compte 4 cycles, environ une minute. Pendant le silence, rien à l'écran ne bat la mesure : le pavé ne s'allume qu'aux frappes, sinon on suivrait l'œil au lieu de la pulsation intérieure.
+
+- **Mesures** : l'**écart au retour** (la frappe du premier temps où le clic revient) et la **dérive** pendant le silence (le tempo des frappes comparé à celui du métronome), affichés sur une courbe, frappe par frappe.
+- **Réussite** : une série est réussie si chaque retour tombe à moins de 10 % d'un temps (75 ms à 80 à la noire) ; un palier est franchi après 3 séries réussies sur les 4 dernières.
+
+| Palier | Tempo | Clic | Silence |
+|---|---|---|---|
+| 1 | 80 | sur chaque temps | 1 mesure |
+| 2 | 80 | sur chaque temps | 2 mesures |
+| 3 | 80 | sur chaque temps | 4 mesures |
+| 4 | 80 | sur les temps 2 et 4 | 4 mesures |
+| 5 | 80 | sur le temps 1 | 4 mesures |
+| 6 | 60 | sur chaque temps | 4 mesures |
+| 7 | 60 | sur les temps 2 et 4 | 8 mesures |
+| 8 | 50 | sur le temps 1 | 8 mesures |
+
+Les tempos lents viennent en dernier : plus les temps sont longs, plus il est difficile de rester régulier (Repp, 2005).
+
+La pulsation est un savoir-faire moteur, pas un souvenir à rappeler : elle n'entre pas dans les révisions FSRS. Quand un parcours de rythme est actif, la séance du jour commence par une série au palier en cours ; une fois le dernier palier franchi, une série par semaine suffit à l'entretenir. L'entraînement libre donne accès à tous les paliers, au tempo de son choix.
+
+### 12.7 Intégration dans la progression
+
+- **Deux parcours en grille** (§7.2), Rythme binaire (`rhy`) et Rythme ternaire (`rh6`) : colonnes du §12.2, lignes `click` → `count` → `melody`, et une ligne **facultative** `tap` (écho) rattachée à `click`, qui ne bloque jamais les autres lignes (comme la ligne chantée, §11.5).
+- Rythme binaire est disponible dès le départ : il ne suppose aucune connaissance des hauteurs. Rythme ternaire se débloque à la colonne 3 de la ligne `click` en binaire. Aucun des deux n'est actif par défaut : on les ajoute depuis l'écran Parcours.
+- **Compétences** : `rhy:des:click`, `rh6:qe:count`, `rhy:ess:tap`.
+- **Une question, plusieurs réponses** : une mesure fait entendre plusieurs temps, chacun jugé pour sa propre compétence. Les compteurs des §7.3 et §8 (8 bonnes sur 10, 4 questions par réponse au test, 3 passages par compétence due, duels de 10 questions) comptent donc des **temps**, pas des mesures ; une révision ou un duel prend autant de mesures qu'il faut, la dernière complétée par des cellules acquises.
+- **Phases** (§7.3) : en découverte, la nouvelle cellule alterne avec des noires (« noire, nouvelle, noire, nouvelle ») à des tempos différents, avec son nom, sa notation et ses syllabes ; puis elle alterne avec sa voisine. La comparaison fait entendre des mesures faites de ces deux cellules.
+- **Note automatique** (§8.3) : le temps de réponse d'une mesure, de la fin de l'écoute à la validation, est réparti entre ses temps ; référence de départ : 2 s par temps.
+- **Matrice de confusion et duels** (§8.6) : par temps (cellule jouée → cellule répondue) ; un duel fait entendre des mesures faites des deux cellules seulement.
+- **Séance du jour** (§8.7) : les parcours de rythme y alternent avec les autres parcours actifs, après la série de pulsation (§12.6).
+- **Tests de positionnement** (§7.6) : paliers aux colonnes 1, 4, 7 et 10 en binaire, 1, 3 et 5 en ternaire.
+- **Chapitre Expert** : 2/4 et 3/4, dictées de deux mesures, échos enchaînés sans arrêt, écho sans métronome, timbres variés.
+
+### 12.8 Technique
+
+- **Métronome** : un nouvel instrument synthétique `click` (salve de bruit filtrée d'une dizaine de millisecondes, plus aiguë sur le temps fort), sans téléchargement, comme le bourdon (§10.4). Le moteur planifie déjà toute une réalisation sur l'horloge audio : clics et notes tombent à l'échantillon près, quelle que soit la charge du fil principal. Une série de pulsation (une minute) est planifiée d'un bloc.
+- **Frappes** : `pointerdown` sur le pavé (`touch-action: none`), `keydown` au clavier. L'horodatage de l'événement (`event.timeStamp`) est ramené sur l'horloge audio grâce à `AudioContext.getOutputTimestamp()`, fourni par `audio/`. L'appariement des frappes, le calibrage et l'évaluation restent dans `core`, en fonctions pures.
+- **Notation** : cellules dessinées en SVG par l'appli à partir des positions (§12.2), avec un sous-ensemble de la police Bravura (norme SMuFL, licence SIL OFL 1.1), créditée. Pas de moteur de gravure complet (VexFlow, Verovio) : le vocabulaire est fini et le budget JS serré (§10.10). Chaque cellule a un nom complet pour les lecteurs d'écran (« croche pointée, double croche »).
+- **Journal** (§10.5) : des champs facultatifs, sans migration.
+
+```ts
+type RhythmPresentation = 'click' | 'count' | 'melody' | 'tap';
+
+interface Attempt {
+  // … champs du §10.5 ; activity accepte aussi 'pulse' (§12.6)
+  questionId?: string;           // rythme : relie les temps d'une même mesure
+  beat?: number;                 // temps jugé par cette réponse (0 = premier)
+  rendition: {
+    // … plus, pour le rythme :
+    bpm?: number;
+    meter?: '2/4' | '3/4' | '4/4' | '6/8';
+    cells?: string[];            // toute la mesure : ['q', 'des', 'ee', 'r']
+  };
+  answer:
+    | { type: 'choice'; value: string }
+    | { type: 'sung'; notes: SungNote[] }
+    | { type: 'tapped'; offsetsMs: (number | null)[]; extraTaps: number };
+    // écart de chaque attaque attendue (null : manquée) et frappes en trop
+}
+```
+
+- **Réglages** : `rhythmSyllables: 'takadimi' | 'none'`, partagé entre appareils ; `tapOffsetMs`, propre à l'appareil comme le volume.
+- **Synchronisation** (§10.8) : les réponses de rythme passent au format 2 ; une appli plus ancienne les met de côté sans les perdre, jusqu'à sa mise à jour.
+- **Tests** : propriétés (fast-check) : une mesure remplit exactement sa métrique et respecte les règles de tirage ; la notation recalculée redonne les mêmes positions ; l'évaluation des frappes ne dépend pas d'un décalage constant une fois calibrée, et reste juste sur des frappes synthétiques bruitées. Bout en bout : frappes simulées sur l'horloge simulée.
+- **Prototype**, avant les exercices tapés : sur un Android d'entrée de gamme et un de milieu de gamme, avec haut-parleur, écouteurs filaires et Bluetooth, mesurer la latence totale et sa variabilité (frappes enregistrées sur un clic), puis fixer les tolérances.
+
+### 12.9 Réalisation et prolongements
+
+Ordre proposé, du moins risqué au plus risqué :
+
+1. **Dictée binaire**, lignes `click` et `count` : métronome, génération des mesures, notation, réponses par temps.
+2. **Ternaire** et ligne `melody`.
+3. **Prototype des frappes**, puis **pulsation intérieure** et **écho tapé**.
+
+Prolongements possibles :
+
+- **Lecture rythmique** : la mesure s'affiche, on la tape après le décompte. Même évaluation que l'écho, qu'elle suit : on entend avant de lire.
+- Reconnaître la **mesure** d'un extrait : à 2, 3 ou 4 temps, binaire ou ternaire.
+- **Polyrythmies** (3 contre 2, 3 contre 4), une main sur chaque moitié du pavé.
+- **Dictée mélodique** : hauteurs et rythme ensemble.
+
+---
+
+## 13. Plan de réalisation
 
 | Jalon | Contenu | Terminé quand… |
 |---|---|---|
@@ -995,11 +1201,11 @@ Le son étant coupé pendant le chant (sauf avec un casque, §11.6), on chante d
 | **J6 · Android et hors-ligne** | PWA, build Capacitor, notifications, export/import, test fermé | L'appli s'installe et fonctionne en mode avion |
 | **J7 · Finitions** | Tests de positionnement, chansons repères, statistiques complètes, accessibilité, autres timbres, lien de dons | Version 1.0 |
 
-**Après la v1** : la v2 commencera par un prototype de détection de hauteur sur plusieurs téléphones (voix graves et aiguës, pièce calme et pièce bruyante) avant de construire les exercices chantés (§11).
+**Après la v1** : la v2 commencera par un prototype de détection de hauteur sur plusieurs téléphones (voix graves et aiguës, pièce calme et pièce bruyante) avant de construire les exercices chantés (§11). Le rythme (§12) commencera par la dictée, sans technique nouvelle ; les exercices tapés attendront un prototype de mesure des latences.
 
 ---
 
-## 13. Risques
+## 14. Risques
 
 | Risque | Impact | Parade |
 |---|---|---|
@@ -1013,12 +1219,13 @@ Le son étant coupé pendant le chant (sauf avec un casque, §11.6), on chante d
 | Dérive du périmètre | Moyen | v1 limitée aux intervalles simples, accords, gammes et modes usuels ; le reste attend en backlog |
 | Contraintes de publication sur le Play Store | Faible | Les anticiper ; APK direct en attendant |
 | (v2) Détection de la voix peu fiable (bruit, micro, erreurs d'octave) | Moyen | Prototype sur vrais téléphones, filtrage, tolérances réglables, exercices chantés facultatifs |
+| (rythme) Frappes mal datées : latence de l'écran tactile et de la sortie audio, surtout en Bluetooth | Moyen | Calibrage par appareil, tolérances fixées sur un prototype ; la dictée, sans frappe, d'abord (§12.8) |
 
 ---
 
-## 14. Décisions et questions ouvertes
+## 15. Décisions et questions ouvertes
 
-### 14.1 Décisions prises
+### 15.1 Décisions prises
 
 | Sujet | Décision |
 |---|---|
@@ -1053,15 +1260,17 @@ Le son étant coupé pendant le chant (sauf avec un casque, §11.6), on chante d
 | Exercices chantés (v2) | Chant seul en v2 ; réponse à l'instrument éventuellement en v3 (§11.8). Exercices : écho, intervalle, notes extraites d'un intervalle ou d'un accord (arpégé puis plaqué), arpège, gamme ou mode (§11.2). Son coupé pendant le chant, sauf avec un casque déclaré dans les réglages (§11.6) |
 | Dons | Ko-fi : connu du grand public, don ponctuel sans abonnement, sans frais de plateforme sur les dons ponctuels. Lien dans « À propos » seulement (web et Android) et bouton « Sponsor » du dépôt |
 
-### 14.2 Questions ouvertes
+### 15.2 Questions ouvertes
 
 1. **Timbres** à ajouter après le vibraphone et les cordes (guitare, orgue, voix…) ?
+2. **Rythme** (§12) : à quel moment le réaliser, par rapport aux exercices chantés et à l'écoute fonctionnelle ?
+3. **Syllabes rythmiques** : Takadimi (proposé : elles nomment la place dans le temps, §12.2), les syllabes de l'éveil musical (ta, ti-ti), un comptage (« 1 et 2 et »), ou aucune par défaut ?
 
 ---
 
-## 15. Annexes
+## 16. Annexes
 
-### 15.1 Glossaire
+### 16.1 Glossaire
 
 | Terme | Définition |
 |---|---|
@@ -1080,17 +1289,27 @@ Le son étant coupé pendant le chant (sauf avec un casque, §11.6), on chante d
 | Note caractéristique | Note qui distingue un mode du majeur ou du mineur naturel (6M pour le dorien, 4+ pour le lydien…) |
 | Bourdon | Note tenue sous une gamme ou une mélodie (ici la tonique, doublée à l'octave) pour fixer le centre tonal |
 | Cent | Centième de demi-ton ; unité de mesure de la justesse |
+| Pulsation | Battement régulier qui sert de repère au rythme ; chacun de ses battements est un temps |
+| Cellule rythmique | Figure qui remplit un temps (deux croches, croche pointée et double…) ; élément reconnu en dictée rythmique |
+| Décompte | Clics joués avant le rythme pour donner le tempo et la mesure |
+| Contretemps | Note attaquée entre deux temps, après un silence sur le temps |
+| Syncope | Note attaquée entre deux temps et prolongée sur le temps suivant |
+| Décalage de l'appareil | Écart médian entre un clic et la frappe faite dessus, mesuré au calibrage et retranché des frappes |
 
-### 15.2 Références
+### 16.2 Références
 
 - Cepeda, N. J., Pashler, H., Vul, E., Wixted, J. T. & Rohrer, D. (2006). *Distributed practice in verbal recall tasks: A review and quantitative synthesis.* Psychological Bulletin, 132(3), 354–380.
 - de Cheveigné, A. & Kawahara, H. (2002). *YIN, a fundamental frequency estimator for speech and music.* The Journal of the Acoustical Society of America, 111(4), 1917–1930.
+- Hoffman, R., Pelto, W. & White, J. W. (1996). *Takadimi: A beat-oriented system of rhythm pedagogy.* Journal of Music Theory Pedagogy, 10, 7–30.
 - Kornell, N. & Bjork, R. A. (2008). *Learning concepts and categories: Is spacing the "enemy of induction"?* Psychological Science, 19(6), 585–592.
 - McLeod, P. & Wyvill, G. (2005). *A smarter way to find pitch.* Proceedings of the International Computer Music Conference (ICMC).
+- Phillips-Silver, J. & Trainor, L. J. (2005). *Feeling the beat: Movement influences infant rhythm perception.* Science, 308(5727), 1430.
+- Repp, B. H. (2005). *Sensorimotor synchronization: A review of the tapping literature.* Psychonomic Bulletin & Review, 12(6), 969–992.
 - Roediger, H. L. & Karpicke, J. D. (2006). *Test-enhanced learning: Taking memory tests improves long-term retention.* Psychological Science, 17(3), 249–255.
 - Wilson, R. C., Shenhav, A., Straccia, M. & Cohen, J. D. (2019). *The Eighty Five Percent Rule for optimal learning.* Nature Communications, 10, 4646.
 - FSRS (`ts-fsrs`) : https://github.com/open-spaced-repetition/ts-fsrs
 - Tonal : https://github.com/tonaljs/tonal
 - Pitchy : https://github.com/ianprime0509/pitchy
+- Bravura (police SMuFL) : https://github.com/steinbergmedia/bravura
 - Capacitor : https://capacitorjs.com
 - Dexie : https://dexie.org
