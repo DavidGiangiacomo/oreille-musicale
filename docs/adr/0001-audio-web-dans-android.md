@@ -5,7 +5,7 @@
 
 ## Contexte
 
-L'appli existe sur le web et sur Android avec une seule base de code (`docs/DESIGN.md`, D1 et §10.1). Sur Android, elle tourne dans la WebView de Capacitor. Le son est le cœur du produit : il doit être juste, sans clic, et partir rapidement après un geste. Le document de conception identifie l'audio dans la WebView comme le premier risque technique (§13).
+L'appli existe sur le web et sur Android avec une seule base de code (`docs/DESIGN.md`, D1 et §10.1). Sur Android, elle tourne dans la WebView de Capacitor. Le son est le cœur du produit : il doit être juste, sans clic, et partir rapidement après un geste. Le document de conception identifie l'audio dans la WebView comme le premier risque technique (§14).
 
 ## Décision
 
