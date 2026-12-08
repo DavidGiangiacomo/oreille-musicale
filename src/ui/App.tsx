@@ -9,6 +9,7 @@ import { CourseScreen } from './course/CourseScreen';
 import { DailySessionScreen } from './daily/DailySessionScreen';
 import { WelcomeScreen } from './onboarding/WelcomeScreen';
 import { PlacementHub, PlacementScreen } from './placement/PlacementScreen';
+import { RhythmScreen } from './rhythm/RhythmScreen';
 import { AboutScreen } from './screens/AboutScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { LandmarksScreen } from './screens/LandmarksScreen';
@@ -26,6 +27,7 @@ const router = createHashRouter([
   { path: '/seance', element: <DailySessionScreen /> },
   { path: '/etape/:stepId', element: <StepScreen /> },
   { path: '/serie', element: <SeriesScreen /> },
+  { path: '/rythme', element: <RhythmScreen /> },
   { path: '/a-propos', element: <AboutScreen /> },
   { path: '/statistiques', element: <StatsScreen /> },
   { path: '/reperes', element: <LandmarksScreen /> },

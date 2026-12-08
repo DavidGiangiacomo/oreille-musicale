@@ -7,8 +7,11 @@ export type SampledInstrument = 'piano' | 'vibraphone' | 'strings';
 /** Timbres au choix de l'utilisateur : les instruments enregistrés et le son pur. */
 export type TimbreId = SampledInstrument | 'pure';
 
-/** Les timbres, et le son synthétique tenu du bourdon (jamais choisi par l'utilisateur). */
-export type InstrumentId = TimbreId | 'drone';
+/**
+ * Les timbres, et deux sons synthétiques que l'utilisateur ne choisit pas : le son
+ * tenu du bourdon, et le clic du métronome (§12.4).
+ */
+export type InstrumentId = TimbreId | 'drone' | 'click';
 
 export const TIMBRES: readonly TimbreId[] = ['piano', 'vibraphone', 'strings', 'pure'];
 
@@ -47,9 +50,16 @@ export type ScalePresentation = 'updown' | 'asc' | 'desc';
 /** Modes : gamme sur bourdon, gamme sans bourdon, mélodie sur bourdon. */
 export type ModePresentation = 'drone' | 'plain' | 'melody';
 
+/** Rythme : avec un clic sur chaque temps, ou après le seul décompte (§12.4). */
+export type RhythmPresentation = 'click' | 'count';
+
 /** Façon de faire entendre un élément (§6.4). */
 export type Presentation =
-  IntervalPresentation | ChordPresentation | ScalePresentation | ModePresentation;
+  | IntervalPresentation
+  | ChordPresentation
+  | ScalePresentation
+  | ModePresentation
+  | RhythmPresentation;
 
 export const DEFAULT_VELOCITY = 0.7;
 

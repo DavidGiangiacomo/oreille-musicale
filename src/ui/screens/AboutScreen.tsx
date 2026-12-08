@@ -78,6 +78,11 @@ export function AboutScreen() {
           ), échantillons adaptés pour l’appli.
         </p>
         <p>
+          Signes de notation : police <i>Bravura</i>, Steinberg, licence{' '}
+          <External href="https://openfontlicense.org">SIL Open Font License 1.1</External>,
+          contours extraits pour l’appli.
+        </p>
+        <p>
           Bibliothèques : React, React Router, Tonal, ts-fsrs, Dexie, Capacitor, Workbox, Tailwind
           CSS (licences MIT et Apache 2.0). Détail dans le fichier{' '}
           <External href={`${REPOSITORY}/blob/main/CREDITS.md`}>CREDITS.md</External>.

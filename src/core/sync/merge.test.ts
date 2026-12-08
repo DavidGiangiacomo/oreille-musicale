@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SETTINGS, type SessionRecord } from '../journal';
+import { DEFAULT_SETTINGS, type Attempt, type SessionRecord } from '../journal';
 import {
   allSettingChanges,
   isNewer,
@@ -9,7 +9,7 @@ import {
   resolveSettings,
   settingChanges,
 } from './merge';
-import { parseEnvelope, recordKey, SYNC_FORMAT, type SettingChange } from './records';
+import { envelope, parseEnvelope, recordKey, SYNC_FORMAT, type SettingChange } from './records';
 
 const session = (endedAt?: number): SessionRecord => ({
   id: 's1',
@@ -133,5 +133,51 @@ describe('enregistrements échangés', () => {
       }),
     ).toEqual({ ok: false, reason: 'invalid' });
     expect(parseEnvelope('texte')).toEqual({ ok: false, reason: 'invalid' });
+  });
+
+  it('met les réponses de rythme au format 2, le reste au format 1', () => {
+    const attempt: Attempt = {
+      id: 'a1',
+      sessionId: 's1',
+      at: 20,
+      activity: 'free',
+      competenceId: 'int:M3:asc',
+      rendition: {
+        midi: [60, 64],
+        spelling: ['C4', 'E4'],
+        presentation: 'asc',
+        instrument: 'piano',
+        tempo: 'normal',
+      },
+      answer: { type: 'choice', value: 'M3' },
+      correct: true,
+      responseTimeMs: 900,
+      replays: 0,
+      helpUsed: false,
+    };
+    const beat: Attempt = {
+      ...attempt,
+      competenceId: 'rhy:ee:click',
+      questionId: 'm1',
+      beat: 2,
+      rendition: {
+        ...attempt.rendition,
+        presentation: 'click',
+        bpm: 72,
+        meter: '4/4',
+        cells: ['q', 'q', 'ee', 'r'],
+      },
+      answer: { type: 'choice', value: 'ee' },
+    };
+    expect(envelope({ kind: 'session', value: session() }).v).toBe(1);
+    expect(envelope({ kind: 'attempt', value: attempt }).v).toBe(1);
+    expect(envelope({ kind: 'attempt', value: beat }).v).toBe(2);
+    // Une version qui connaît le format 2 lit les deux ; une plus ancienne (format 1)
+    // met les réponses de rythme de côté sans les perdre.
+    expect(parseEnvelope(envelope({ kind: 'attempt', value: beat }))).toEqual({
+      ok: true,
+      record: { kind: 'attempt', value: beat },
+    });
+    expect(SYNC_FORMAT).toBe(2);
   });
 });

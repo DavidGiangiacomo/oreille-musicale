@@ -3,8 +3,10 @@ import { getStep, getTrack } from '../../core/curriculum';
 import type { IntervalPresentation } from '../../core/exercise/rendition';
 import type { SessionRecord } from '../../core/journal';
 import { INTERVAL_CODES, INTERVALS, type IntervalCode } from '../../core/theory';
+import { CELLS, isBinaryCell } from '../../core/rhythm/cells';
 import { journal } from '../data';
-import { presentationTitle } from '../format';
+import { presentationTitle, rhythmTitle } from '../format';
+import { isRhythmPresentation } from '../rhythm/rhythmParams';
 import { columnLabel, stepTitle } from '../progress/labels';
 import { card, cardTitle, muted } from '../styles';
 
@@ -23,6 +25,15 @@ function title(session: SessionRecord): string {
     return `Test de positionnement${session.trackId ? ` · ${getTrack(session.trackId).name}` : ''}`;
   }
   if (!session.config) return 'Série';
+  const { presentation, items } = session.config;
+  if (isRhythmPresentation(presentation)) {
+    const cells = items.filter(isBinaryCell);
+    const label =
+      cells.length > 4
+        ? `${cells.length} cellules`
+        : cells.map((cell) => CELLS[cell].short.toLowerCase()).join(' ; ');
+    return `${rhythmTitle(presentation)} · ${label}`;
+  }
   return `${presentationTitle(session.config.presentation as IntervalPresentation)} · ${itemsLabel(session.config.items)}`;
 }
 
