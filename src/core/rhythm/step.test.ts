@@ -73,6 +73,7 @@ describe('mesures d’une étape', () => {
             expect(bar.cells.every((cell) => choices.includes(cell))).toBe(true);
             expect(bar.choices).toEqual(choices);
             expect(bar.presentation).toBe(current.presentation);
+            expect(bar.melody !== null).toBe(current.presentation === 'melody');
             expect(bar.cells.some((cell) => current.newItems.includes(cell))).toBe(true);
             previous = { cells: bar.cells, midi: bar.midi };
           }
@@ -131,6 +132,16 @@ describe('découverte', () => {
       'q',
       'r',
     ]);
+  });
+
+  it('en mélodie : les exemples sont portés par une mélodie, une note par attaque', () => {
+    const bars = discoveryBars(step('rhy.melody.03'), 'ssss', createRandom(5));
+    for (const bar of bars) {
+      expect(bar.presentation).toBe('melody');
+      expect(bar.melody?.pitches).toHaveLength(10);
+      expect(bar.competenceIds[1]).toBe('rhy:ssss:melody');
+    }
+    expect(new Set(bars.map((bar) => bar.midi)).size).toBeGreaterThan(1);
   });
 
   it('en 6/8 : noire pointée et nouvelle cellule, sur deux mesures', () => {

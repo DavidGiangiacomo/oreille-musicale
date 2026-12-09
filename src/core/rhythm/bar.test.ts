@@ -67,7 +67,12 @@ describe('compétences de rythme', () => {
     });
     expect(parseRhythmCompetence('rhy:dt:click')).toBeNull();
     expect(parseRhythmCompetence('rh6:t:click')).toBeNull();
-    expect(parseRhythmCompetence('rh6:dq:melody')).toBeNull();
+    expect(parseRhythmCompetence('rh6:dq:melody')).toEqual({
+      family: 'rh6',
+      cell: 'dq',
+      presentation: 'melody',
+    });
+    expect(parseRhythmCompetence('rh6:dq:tap')).toBeNull();
   });
 });
 
@@ -201,6 +206,23 @@ describe('barEvents', () => {
     ]);
   });
 
+  it('donne à chaque attaque sa hauteur quand une mélodie porte le rythme', () => {
+    const { events } = barEvents({
+      cells: ['q', 't', 'ee', 'q'],
+      bpm: 60,
+      midi: 60,
+      presentation: 'melody',
+      pitches: [60, 62, 64],
+    });
+    expect(clicks(events)).toHaveLength(4);
+    expect(notes(events).map((e) => [e.start, e.midi])).toEqual([
+      [4, 60],
+      [6, 62],
+      [6.5, 64],
+      [7, 60],
+    ]);
+  });
+
   it('fait d’une tenue sans note à prolonger un silence', () => {
     const { events } = barEvents({
       cells: ['t', 'q', 'r', 'te'],
@@ -218,7 +240,7 @@ describe('createRhythmBar', () => {
       fc.property(
         fc.integer(),
         barInput,
-        fc.constantFrom<RhythmPresentation>('click', 'count'),
+        fc.constantFrom<RhythmPresentation>('click', 'count', 'melody'),
         fc.constantFrom<Tempo>('slow', 'normal', 'fast'),
         fc.option(fc.constantFrom(...RHYTHM_NOTES.map(midiOf)), { nil: null }),
         (seed, [choices, cells], presentation, tempo, previousMidi) => {
@@ -240,6 +262,7 @@ describe('createRhythmBar', () => {
           expect(bar.bpm).toBeLessThanOrEqual(high);
           expect(bar.midi).toBe(midiOf(bar.note));
           expect(bar.midi).not.toBe(previousMidi);
+          expect(bar.melody !== null).toBe(presentation === 'melody');
           expect(bar.barStart).toBeCloseTo((4 * 60) / bar.bpm);
 
           const beat = 60 / bar.bpm;
@@ -248,7 +271,7 @@ describe('createRhythmBar', () => {
           expect(played).toHaveLength(attacks);
           expect(clicks(bar.events)).toHaveLength(presentation === 'click' ? 8 : 4);
           played.forEach((event, i) => {
-            expect(event.midi).toBe(bar.midi);
+            expect(event.midi).toBe(bar.melody?.pitches[i] ?? bar.midi);
             expect(event.start).toBeGreaterThanOrEqual(bar.barStart - 1e-9);
             expect(event.start + event.duration / SOUNDING_SHARE).toBeLessThanOrEqual(
               bar.barStart + 4 * beat + 1e-9,

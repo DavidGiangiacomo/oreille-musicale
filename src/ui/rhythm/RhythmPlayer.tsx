@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { NoteEvent } from '../../core/exercise/rendition';
 import { barEvents, type BarMetrics, type BarResult, type RhythmBar } from '../../core/rhythm/bar';
+import { followMelody } from '../../core/rhythm/melody';
 import { CELLS, type RhythmCell } from '../../core/rhythm/cells';
 import { METERS } from '../../core/rhythm/meter';
 import { audioEngine } from '../audio';
@@ -81,9 +82,14 @@ export function RhythmPlayer({
     return audioEngine.play(events, { instrument: settings.instrument });
   }
 
-  /** Une mesure jouée comme la question : même note, même présentation, décompte compris. */
+  /**
+   * Une mesure jouée comme la question : même note (ou même mélodie, que les attaques
+   * suivent dans le temps), même présentation, décompte compris.
+   */
   function eventsOf(cells: readonly RhythmCell[], bpm = bar.bpm) {
-    return barEvents({ cells, bpm, midi: bar.midi, presentation: bar.presentation }).events;
+    const pitches = bar.melody ? followMelody(bar.cells, bar.melody.pitches, cells) : null;
+    return barEvents({ cells, bpm, midi: bar.midi, presentation: bar.presentation, pitches })
+      .events;
   }
 
   function replay() {

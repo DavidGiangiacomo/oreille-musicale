@@ -27,7 +27,7 @@ export function presentationTitle(presentation: IntervalPresentation): string {
 
 /** Présentation d'une dictée rythmique : « avec métronome ». */
 export function rhythmPresentationLabel(presentation: RhythmPresentation): string {
-  return { click: 'avec métronome', count: 'décompte seul' }[presentation];
+  return { click: 'avec métronome', count: 'décompte seul', melody: 'en mélodie' }[presentation];
 }
 
 /**

@@ -95,7 +95,9 @@ export function RhythmDiscoveryPanel({
         pulsation du pied ou de la main : chaque cellule dure un temps
         {meter.family === 'rh6' && ', divisé en trois croches'}.
         {step.presentation === 'count' &&
-          ' Ici, le métronome ne joue que le décompte : à toi de garder la pulsation.'}{' '}
+          ' Ici, le métronome ne joue que le décompte : à toi de garder la pulsation.'}
+        {step.presentation === 'melody' &&
+          ' Ici, une courte mélodie porte le rythme, après le seul décompte : les notes changent de hauteur, écoute seulement leurs durées.'}{' '}
         Rien n'est noté : passe à la suite quand tu veux.
       </p>
       {cells.map((cell) => {

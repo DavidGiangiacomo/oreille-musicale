@@ -50,8 +50,11 @@ export type ScalePresentation = 'updown' | 'asc' | 'desc';
 /** Modes : gamme sur bourdon, gamme sans bourdon, mélodie sur bourdon. */
 export type ModePresentation = 'drone' | 'plain' | 'melody';
 
-/** Rythme : avec un clic sur chaque temps, ou après le seul décompte (§12.4). */
-export type RhythmPresentation = 'click' | 'count';
+/**
+ * Rythme : avec un clic sur chaque temps, après le seul décompte, ou porté par une
+ * courte mélodie après le décompte (§12.4).
+ */
+export type RhythmPresentation = 'click' | 'count' | 'melody';
 
 /** Façon de faire entendre un élément (§6.4). */
 export type Presentation =

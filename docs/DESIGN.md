@@ -1065,7 +1065,7 @@ La dictée vient en premier : elle ne demande aucune technique nouvelle (boutons
 3. **Cellules** tirées temps par temps, avec les poids du §7.5. Règles : la cellule nouvelle au moins une fois par mesure en comparaison et en entraînement ; une tenue seulement après un temps qui finit sur un son, donc jamais au premier temps ; au moins deux attaques par mesure de 4/4, une par mesure de 6/8 ; jamais deux fois la même mesure de suite.
 4. **Son** : une seule note, tirée entre C4 et C5, au timbre choisi. Chaque note est coupée à 90 % de sa durée écrite, pour que les attaques répétées et les silences s'entendent ; les timbres tenus (cordes, son pur) font le mieux entendre les durées.
 5. **Métronome** : un clic synthétique bref, plus aigu sur le premier temps, nettement distinct de la note. Le décompte dure une mesure : 4 clics en 4/4 ; 6 croches en 6/8, accentuées sur 1 et 4, pour faire entendre la division en trois.
-6. **Mélodie** (`melody`) : notes d'une gamme majeure ou mineure, surtout par degrés conjoints, qui commencent et finissent sur la tonique, comme les mélodies modales (§6.5).
+6. **Mélodie** (`melody`) : une note par attaque, dans une gamme majeure ou mineure naturelle tirée au hasard, sur une tonique de C4 à G4 différente de celle de la mesure précédente. Comme les mélodies modales (§6.5), elle commence sur la tonique, finit sur la tonique ou son octave, et avance surtout par degrés conjoints (au moins 60 % des mouvements dès trois notes, sauts d'une quinte au plus) ; elle peut descendre jusqu'à la dominante sous la tonique, et ne répète jamais trois fois la même note. Pas de clic après le décompte.
 
 **Répondre.** La mesure s'affiche en cases, une par temps ; les boutons sont toutes les cellules de l'étape, dans l'ordre du parcours, écrites et nommées. Un bouton remplit la case en cours et passe à la suivante ; toucher une case permet de la corriger ; « Valider » termine. On peut commencer à répondre pendant l'écoute. Au clavier : chiffres pour les cellules, Retour arrière pour effacer, Entrée pour valider.
 
@@ -1087,7 +1087,7 @@ La dictée vient en premier : elle ne demande aucune technique nouvelle (boutons
 
 Cases et boutons montrent les cellules écrites (en abrégé ci-dessus) ; leur nom complet s'affiche si la place le permet et sert aux lecteurs d'écran.
 
-**Feedback.** Chaque temps est marqué juste ou faux (icône et texte). Après une erreur, la bonne mesure et la sienne s'affichent l'une sous l'autre, avec leurs syllabes ; « Écouter la bonne » et « Écouter la tienne » les rejouent au même tempo, sur la même note, avec le métronome : on entend ce qu'on a écrit. **Aides** (prises en compte dans la note) : plus d'une réécoute, « Réécouter plus lentement » (aux trois quarts du tempo).
+**Feedback.** Chaque temps est marqué juste ou faux (icône et texte). Après une erreur, la bonne mesure et la sienne s'affichent l'une sous l'autre, avec leurs syllabes ; « Écouter la bonne » et « Écouter la tienne » les rejouent comme la question, au même tempo et sur la même note : on entend ce qu'on a écrit. En mélodie, la tienne suit la même mélodie : chaque attaque prend la note qui sonne à ce moment dans la bonne. **Aides** (prises en compte dans la note) : plus d'une réécoute, « Réécouter plus lentement » (aux trois quarts du tempo).
 
 ### 12.5 Écho tapé
 
@@ -1176,7 +1176,7 @@ interface Attempt {
 Ordre proposé, du moins risqué au plus risqué :
 
 1. **Dictée binaire**, lignes `click` et `count` : métronome, génération des mesures, notation, réponses par temps. Réalisée : l'entraînement libre (carte « Dictée rythmique » de l'accueil, sur les cellules de son choix), le parcours Rythme binaire et le réglage des syllabes, puis les révisions, les duels, la séance du jour et le test de positionnement.
-2. **Ternaire** et ligne `melody`. Ternaire réalisé : les cellules et la mesure à 6/8 dans l'entraînement libre (choix de la mesure), le parcours Rythme ternaire (ouvert après l'étape 3 de Rythme avec métronome), ses révisions, duels, séance du jour et test de positionnement. Reste la ligne `melody`, dans les deux parcours.
+2. **Ternaire** et ligne `melody`. Ternaire réalisé : les cellules et la mesure à 6/8 dans l'entraînement libre (choix de la mesure), le parcours Rythme ternaire (ouvert après l'étape 3 de Rythme avec métronome), ses révisions, duels, séance du jour et test de positionnement. Ligne `melody` réalisée dans les deux parcours (après le décompte seul) et dans l'entraînement libre.
 3. **Prototype des frappes**, puis **pulsation intérieure** et **écho tapé**.
 
 Prolongements possibles :

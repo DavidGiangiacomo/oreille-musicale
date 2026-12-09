@@ -3,6 +3,7 @@ import type { TrackDef } from './types';
 const RHYTHM_ROWS: TrackDef['rows'] = [
   { presentation: 'click', label: 'Avec métronome', title: 'Rythme avec métronome' },
   { presentation: 'count', label: 'Décompte seul', title: 'Rythme au décompte seul' },
+  { presentation: 'melody', label: 'Mélodie', title: 'Rythme en mélodie' },
 ];
 
 /**
