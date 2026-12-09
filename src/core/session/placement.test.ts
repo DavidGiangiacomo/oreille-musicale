@@ -2,7 +2,17 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { getTrack, STEPS } from '../curriculum';
 import { createRandom } from '../random';
-import { PLACEMENT, placementTiers, tierColumns, tierPassed, tierPlan } from './placement';
+import { canArrangeBar } from '../rhythm/bar';
+import {
+  PLACEMENT,
+  placementTiers,
+  RHYTHM_PLACEMENT,
+  rhythmTierPassed,
+  rhythmTierPlan,
+  tierColumns,
+  tierPassed,
+  tierPlan,
+} from './placement';
 
 const none = () => false;
 
@@ -61,5 +71,44 @@ describe('paliers du test de positionnement', () => {
     );
     expect(tierPassed(5)).toBe(true);
     expect(tierPassed(4)).toBe(false);
+  });
+});
+
+describe('positionnement en rythme (§12.7)', () => {
+  it('teste les colonnes 1, 4, 7, 10 et 12, avec métronome puis au décompte seul', () => {
+    const tiers = placementTiers(getTrack('rhythm'), STEPS, none);
+    expect(tiers.map((t) => t.step.id)).toEqual([
+      'rhy.click.01',
+      'rhy.click.04',
+      'rhy.click.07',
+      'rhy.click.10',
+      'rhy.click.12',
+      'rhy.count.01',
+      'rhy.count.04',
+      'rhy.count.07',
+      'rhy.count.10',
+      'rhy.count.12',
+    ]);
+    expect(tiers[1]?.focus).toEqual(['r', 'ssss', 'ess']);
+  });
+
+  it('fait entendre 3 mesures par palier, surtout sur les cellules récentes', () => {
+    const tiers = placementTiers(getTrack('rhythm'), STEPS, none);
+    fc.assert(
+      fc.property(fc.integer(), (seed) => {
+        for (const tier of tiers) {
+          const bars = rhythmTierPlan(tier, createRandom(seed));
+          expect(bars).toHaveLength(RHYTHM_PLACEMENT.bars);
+          const beats = bars.flat();
+          for (const cell of beats) expect(tier.step.items).toContain(cell);
+          const focus = beats.filter((cell) => tier.focus.includes(cell)).length;
+          expect(focus).toBeGreaterThanOrEqual(RHYTHM_PLACEMENT.focusBeats);
+          for (const bar of bars) expect(canArrangeBar(bar)).toBe(true);
+        }
+      }),
+      { numRuns: 20 },
+    );
+    expect(rhythmTierPassed(10)).toBe(true);
+    expect(rhythmTierPassed(9)).toBe(false);
   });
 });

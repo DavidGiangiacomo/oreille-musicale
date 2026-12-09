@@ -3,6 +3,7 @@ import type { Attempt } from '../journal';
 import { contextOf, isLapsed, type ReviewState } from '../srs';
 import { FAMILIES, parseCompetence } from '../exercise/families';
 import type { FamilyId } from '../exercise/question';
+import { BINARY_CELLS } from '../rhythm/cells';
 import { DAY } from '../srs/time';
 
 export const CONFUSION = {
@@ -31,11 +32,29 @@ function itemOf(competenceId: string): string {
 
 const familyOfContext = (context: string) => FAMILIES[context.split(':')[0] as FamilyId];
 
+/** Contexte de dictée rythmique : on y répond temps par temps, par la cellule jouée (§12.7). */
+const isRhythmContext = (context: string) => context.startsWith('rhy:');
+
+/** Ordre des réponses d'un contexte : celui des boutons, ou du parcours pour les cellules. */
+export function answerOrderOf(context: string): readonly string[] {
+  if (isRhythmContext(context)) return BINARY_CELLS;
+  return familyOfContext(context)?.answerOrder ?? [];
+}
+
 /** Les duels ne concernent que les familles où l'on répond par l'élément joué. */
 const duelable = (context: string) => {
+  if (isRhythmContext(context)) return true;
   const family = familyOfContext(context);
   return family !== undefined && family.id !== 'inv';
 };
+
+/** Écart entre deux réponses d'un contexte, pour choisir le partenaire d'un duel ciblé. */
+function distanceIn(context: string, a: string, b: string): number {
+  if (isRhythmContext(context)) {
+    return Math.abs(BINARY_CELLS.indexOf(a as never) - BINARY_CELLS.indexOf(b as never));
+  }
+  return familyOfContext(context)?.distance(a, b) ?? Infinity;
+}
 
 /**
  * Réponses prises en compte : celles des 60 derniers jours, hors duels (avec deux
@@ -124,8 +143,18 @@ export interface Duel {
 
 /** Les deux réponses dans l'ordre des boutons. */
 function orderedPair(context: string, a: string, b: string): [string, string] {
-  const order = familyOfContext(context)?.answerOrder ?? [];
+  const order = answerOrderOf(context);
   return order.indexOf(a) <= order.indexOf(b) ? [a, b] : [b, a];
+}
+
+/**
+ * Paire d'un duel d'après les réponses proposées : les deux seules, ou, en rythme,
+ * les deux autres que la noire ajoutée pour rendre les mesures jouables.
+ */
+function duelPairOf(context: string, choices: readonly string[]): [string, string] | null {
+  const pair =
+    isRhythmContext(context) && choices.length === 3 ? choices.filter((c) => c !== 'q') : choices;
+  return pair.length === 2 ? orderedPair(context, pair[0] as string, pair[1] as string) : null;
 }
 
 const pairKey = (context: string, [a, b]: readonly [string, string]) => `${context}|${a}|${b}`;
@@ -137,9 +166,10 @@ const pairKey = (context: string, [a, b]: readonly [string, string]) => `${conte
 function completedDuels(attempts: readonly Attempt[]): Map<string, number> {
   const progress = new Map<string, { count: number; last: number }>();
   for (const attempt of attempts) {
-    if (attempt.activity !== 'duel' || attempt.choices?.length !== 2) continue;
+    if (attempt.activity !== 'duel' || !attempt.choices) continue;
     const context = contextOf(attempt.competenceId);
-    const pair = orderedPair(context, attempt.choices[0] as string, attempt.choices[1] as string);
+    const pair = duelPairOf(context, attempt.choices);
+    if (!pair) continue;
     const key = `${attempt.sessionId}#${pairKey(context, pair)}`;
     const current = progress.get(key) ?? { count: 0, last: 0 };
     progress.set(key, { count: current.count + 1, last: Math.max(current.last, attempt.at) });
@@ -165,13 +195,13 @@ function lapsePartner(
     .filter(([answered]) => answered !== item)
     .sort((a, b) => b[1] - a[1])[0];
   if (confused) return confused[0];
-  const family = familyOfContext(context);
-  if (!family) return null;
+  if (!duelable(context)) return null;
+  const order = answerOrderOf(context);
   const others = candidates.filter((candidate) => candidate !== item);
   others.sort(
     (a, b) =>
-      family.distance(a, item) - family.distance(b, item) ||
-      family.answerOrder.indexOf(a) - family.answerOrder.indexOf(b),
+      distanceIn(context, a, item) - distanceIn(context, b, item) ||
+      order.indexOf(a) - order.indexOf(b),
   );
   return others[0] ?? null;
 }

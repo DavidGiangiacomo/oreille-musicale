@@ -121,11 +121,6 @@ export function isQuestionStep(step: StepDef): step is QuestionStep {
   return step.family !== 'rhy';
 }
 
-/** Parcours qui ont un test de positionnement (§7.6) ; celui du rythme viendra ensuite. */
-export const PLACEMENT_TRACKS: readonly TrackDef[] = TRACKS.filter(
-  (track) => track.family !== 'rhy',
-);
-
 export function getStep(id: string): StepDef | undefined {
   return STEPS_BY_ID.get(id);
 }

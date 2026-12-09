@@ -5,8 +5,16 @@ import type { Question } from '../../core/exercise/families';
 import { attemptFromEntry, type SessionRecord } from '../../core/journal';
 import { projectSteps } from '../../core/progress/projection';
 import { createRandom, type Random } from '../../core/random';
+import { attemptsFromBar } from '../../core/rhythm/attempts';
+import {
+  evaluateBar,
+  type BarMetrics,
+  type BarResult,
+  type RhythmBar,
+} from '../../core/rhythm/bar';
+import type { BinaryCell } from '../../core/rhythm/cells';
 import { planDailySession, type DailyPlan } from '../../core/session/daily';
-import { blockQuestion } from '../../core/session/review';
+import { blockBar, blockLength, blockQuestion } from '../../core/session/review';
 import { evaluateAnswer, type AnswerMetrics, type QuestionResult } from '../../core/session/series';
 import { projectReviews } from '../../core/srs';
 import { ProgressBar, SaveFailedAlert, ScreenHeader } from '../components/ScreenParts';
@@ -15,6 +23,7 @@ import { useJournalWriter } from '../journalWriter';
 import { useJournalData, type JournalData } from '../progress/useJournalData';
 import { AudioGate } from '../question/AudioGate';
 import { QuestionPlayer } from '../question/QuestionPlayer';
+import { RhythmPlayer } from '../rhythm/RhythmPlayer';
 import { useSettings } from '../settings/settingsContext';
 import { card, muted, primaryButton, secondaryButton } from '../styles';
 import { DailySummary, type BlockOutcome } from './DailySummary';
@@ -39,11 +48,48 @@ function planFrom(data: JournalData, activeTracks: readonly string[], random: Ra
   });
 }
 
-interface Current {
-  block: number;
-  index: number;
-  question: Question;
-  result: QuestionResult | null;
+/** Question ou mesure en cours : rang du bloc, puis rang dans le bloc. */
+type Current =
+  | {
+      kind: 'question';
+      block: number;
+      index: number;
+      question: Question;
+      result: QuestionResult | null;
+    }
+  | { kind: 'bar'; block: number; index: number; bar: RhythmBar; result: BarResult | null };
+
+/** Question ou mesure `index` du bloc `blockIndex`, après celle qui vient d'être jouée. */
+function itemAt(
+  plan: DailyPlan,
+  blockIndex: number,
+  index: number,
+  random: Random,
+  previous: Current | null,
+): Current {
+  const block = plan.blocks[blockIndex];
+  if (!block) throw new Error(`Bloc ${blockIndex} absent du plan`);
+  if (block.family === 'rhy') {
+    const last =
+      previous?.kind === 'bar' ? { cells: previous.bar.cells, midi: previous.bar.midi } : null;
+    return {
+      kind: 'bar',
+      block: blockIndex,
+      index,
+      bar: blockBar(block, index, random, last),
+      result: null,
+    };
+  }
+  const anchor = previous?.kind === 'question' ? previous.question.anchor : null;
+  const item = block.plan[index];
+  if (item === undefined) throw new Error(`Question ${index} absente du bloc ${block.context}`);
+  return {
+    kind: 'question',
+    block: blockIndex,
+    index,
+    question: blockQuestion(block, item, random, anchor),
+    result: null,
+  };
 }
 
 function DailyRun({ data }: { data: JournalData }) {
@@ -84,27 +130,50 @@ function DailyRun({ data }: { data: JournalData }) {
   }
 
   const block = plan.blocks[current.block]!;
-  const total = plan.blocks.reduce((sum, b) => sum + b.plan.length, 0);
+  const length = blockLength(block);
+  const total = plan.blocks.reduce((sum, b) => sum + blockLength(b), 0);
   const done =
-    plan.blocks.slice(0, current.block).reduce((sum, b) => sum + b.plan.length, 0) +
+    plan.blocks.slice(0, current.block).reduce((sum, b) => sum + blockLength(b), 0) +
     current.index +
     (current.result ? 1 : 0);
-  const isLastQuestion =
-    current.block === plan.blocks.length - 1 && current.index === block.plan.length - 1;
+  const isLastQuestion = current.block === plan.blocks.length - 1 && current.index === length - 1;
+  const lastOfBlock = current.index + 1 >= length;
+  const activity = block.kind === 'duel' ? 'duel' : 'review';
 
-  function answer(item: string, metrics: AnswerMetrics) {
-    if (!current || current.result) return;
-    const result = evaluateAnswer(current.question, item, metrics);
-    setCurrent({ ...current, result });
+  /** Réponses du bloc en cours : questions, ou temps pour le rythme. */
+  function count(blockIndex: number, answered: number, correct: number) {
     setOutcomes((list) => {
       const next = [...list];
-      const outcome = next[current.block] ?? { answered: 0, correct: 0 };
-      next[current.block] = {
-        answered: outcome.answered + 1,
-        correct: outcome.correct + (result.correct ? 1 : 0),
+      const outcome = next[blockIndex] ?? { answered: 0, correct: 0 };
+      next[blockIndex] = {
+        answered: outcome.answered + answered,
+        correct: outcome.correct + correct,
       };
       return next;
     });
+  }
+
+  function answerBar(answers: BinaryCell[], metrics: BarMetrics) {
+    if (current?.kind !== 'bar' || current.result) return;
+    const result = evaluateBar(current.bar, answers, metrics);
+    setCurrent({ ...current, result });
+    count(current.block, result.correct.length, result.correct.filter(Boolean).length);
+    for (const attempt of attemptsFromBar(current.bar, result, {
+      newId,
+      sessionId: session.id,
+      at: Date.now(),
+      instrument: settings.instrument,
+      activity,
+    })) {
+      writer.recordAttempt(attempt);
+    }
+  }
+
+  function answer(item: string, metrics: AnswerMetrics) {
+    if (current?.kind !== 'question' || current.result) return;
+    const result = evaluateAnswer(current.question, item, metrics);
+    setCurrent({ ...current, result });
+    count(current.block, 1, result.correct ? 1 : 0);
     writer.recordAttempt(
       attemptFromEntry(
         { question: current.question, result },
@@ -113,7 +182,7 @@ function DailyRun({ data }: { data: JournalData }) {
           sessionId: session.id,
           at: Date.now(),
           instrument: settings.instrument,
-          activity: block.kind === 'duel' ? 'duel' : 'review',
+          activity,
         },
       ),
     );
@@ -121,24 +190,12 @@ function DailyRun({ data }: { data: JournalData }) {
 
   function next() {
     if (!current?.result) return;
-    if (current.index + 1 < block.plan.length) {
-      const item = block.plan[current.index + 1]!;
-      setCurrent({
-        block: current.block,
-        index: current.index + 1,
-        question: blockQuestion(block, item, random, current.question.anchor),
-        result: null,
-      });
+    if (!lastOfBlock) {
+      setCurrent(itemAt(plan, current.block, current.index + 1, random, current));
       return;
     }
     if (current.block + 1 < plan.blocks.length) {
-      const following = plan.blocks[current.block + 1]!;
-      setCurrent({
-        block: current.block + 1,
-        index: 0,
-        question: blockQuestion(following, following.plan[0]!, random, null),
-        result: null,
-      });
+      setCurrent(itemAt(plan, current.block + 1, 0, random, null));
       setIntermission(true);
       return;
     }
@@ -183,22 +240,41 @@ function DailyRun({ data }: { data: JournalData }) {
             <p className={muted}>{blockDescription(block)}</p>
           )}
           <AudioGate label="Commencer la séance">
-            <QuestionPlayer
-              question={current.question}
-              result={current.result}
-              onAnswer={answer}
-              onNext={next}
-              announcement={`Question ${done + 1} sur ${total} : écoute, puis choisis l’intervalle.`}
-              allowAutoAdvance={!isLastQuestion && current.index + 1 < block.plan.length}
-              compare={block.kind === 'duel' ? 'always' : 'errors'}
-              nextLabel={
-                isLastQuestion
-                  ? 'Voir le bilan'
-                  : current.index + 1 < block.plan.length
-                    ? 'Question suivante'
-                    : 'Partie suivante'
-              }
-            />
+            {current.kind === 'bar' ? (
+              <RhythmPlayer
+                key={`${current.block}:${current.index}`}
+                bar={current.bar}
+                result={current.result}
+                onAnswer={answerBar}
+                onNext={next}
+                announcement={`Mesure ${current.index + 1} sur ${length} : écoute, puis écris chaque temps.`}
+                allowAutoAdvance={!lastOfBlock}
+                nextLabel={
+                  isLastQuestion
+                    ? 'Voir le bilan'
+                    : lastOfBlock
+                      ? 'Partie suivante'
+                      : 'Mesure suivante'
+                }
+              />
+            ) : (
+              <QuestionPlayer
+                question={current.question}
+                result={current.result}
+                onAnswer={answer}
+                onNext={next}
+                announcement={`Question ${done + 1} sur ${total} : écoute, puis choisis l’intervalle.`}
+                allowAutoAdvance={!lastOfBlock}
+                compare={block.kind === 'duel' ? 'always' : 'errors'}
+                nextLabel={
+                  isLastQuestion
+                    ? 'Voir le bilan'
+                    : lastOfBlock
+                      ? 'Partie suivante'
+                      : 'Question suivante'
+                }
+              />
+            )}
           </AudioGate>
         </>
       )}
@@ -208,12 +284,5 @@ function DailyRun({ data }: { data: JournalData }) {
 }
 
 function firstQuestion(plan: DailyPlan, random: Random): Current | null {
-  const block = plan.blocks[0];
-  if (!block) return null;
-  return {
-    block: 0,
-    index: 0,
-    question: blockQuestion(block, block.plan[0]!, random, null),
-    result: null,
-  };
+  return plan.blocks.length > 0 ? itemAt(plan, 0, 0, random, null) : null;
 }

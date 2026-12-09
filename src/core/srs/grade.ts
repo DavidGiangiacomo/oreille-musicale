@@ -23,6 +23,13 @@ export const ANSWERS_PER_REVIEW = 3;
 
 /** Temps de référence tant qu'il n'y a pas assez de réponses pour un temps personnel. */
 export const DEFAULT_REFERENCE_MS = 3000;
+/** En dictée rythmique, par temps : le temps d'une mesure est réparti entre ses temps (§12.7). */
+export const RHYTHM_REFERENCE_MS = 2000;
+
+/** Temps de référence de départ d'un contexte de réponse (« int:asc », « rhy:click »). */
+export function defaultReferenceMs(context: string): number {
+  return context.startsWith('rhy:') ? RHYTHM_REFERENCE_MS : DEFAULT_REFERENCE_MS;
+}
 const MIN_REFERENCE_SAMPLES = 5;
 
 function median(values: readonly number[]): number {
@@ -34,9 +41,12 @@ function median(values: readonly number[]): number {
 }
 
 /** Temps de référence : médiane personnelle des bonnes réponses, ou 3 s au départ. */
-export function referenceTimeMs(correctTimesMs: readonly number[]): number {
+export function referenceTimeMs(
+  correctTimesMs: readonly number[],
+  fallbackMs: number = DEFAULT_REFERENCE_MS,
+): number {
   return correctTimesMs.length < MIN_REFERENCE_SAMPLES
-    ? DEFAULT_REFERENCE_MS
+    ? fallbackMs
     : Math.max(500, median(correctTimesMs));
 }
 

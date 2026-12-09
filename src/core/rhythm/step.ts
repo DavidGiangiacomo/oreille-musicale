@@ -20,7 +20,7 @@ import {
   type RhythmBar,
 } from './bar';
 import { sortCells, type BinaryCell } from './cells';
-import { canPlayCells } from './series';
+import { barsFromBeats, playableChoices } from './plan';
 
 export type RhythmPhase = Exclude<StepPhase, 'discover'>;
 
@@ -38,8 +38,7 @@ function presentationOf(step: StepDef): RhythmPresentation {
  * mesure jouable : la noire s'y ajoute.
  */
 export function rhythmChoices(step: StepDef, phase: RhythmPhase): BinaryCell[] {
-  const cells = sortCells(itemsFor(step, phase));
-  return canPlayCells(cells) ? cells : sortCells([...cells, 'q']);
+  return playableChoices(itemsFor(step, phase));
 }
 
 /** Tempo d'une mesure : plus lent ou plus rapide selon l'ajustement de l'entraînement (§7.5). */
@@ -141,9 +140,7 @@ export function createRhythmTestPlan(step: StepDef, random: Random): BinaryCell[
   const plan = createTestPlan(step, random) as BinaryCell[];
   const length = Math.ceil(testLength(step) / BEATS_PER_BAR) * BEATS_PER_BAR;
   while (plan.length < length) plan.push(pick(random, beats));
-  const bars: BinaryCell[][] = [];
-  for (let i = 0; i < plan.length; i += BEATS_PER_BAR) bars.push(plan.slice(i, i + BEATS_PER_BAR));
-  return bars;
+  return barsFromBeats(plan);
 }
 
 /** Tempos des exemples de découverte : la cellule s'entend lente, modérée, puis rapide. */

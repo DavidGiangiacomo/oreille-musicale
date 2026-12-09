@@ -11,6 +11,7 @@ import {
   entryGrade,
   isDue,
   projectReviews,
+  defaultReferenceMs,
   referenceTimeMs,
   shiftDay,
   studyDay,
@@ -118,6 +119,8 @@ describe('autoGrade', () => {
 
   it('prend un temps de référence personnel après 5 bonnes réponses', () => {
     expect(referenceTimeMs([1000, 2000])).toBe(3000);
+    expect(referenceTimeMs([1000, 2000], defaultReferenceMs('rhy:click'))).toBe(2000);
+    expect(defaultReferenceMs('int:asc')).toBe(3000);
     expect(referenceTimeMs([1000, 2000, 1500, 1800, 2500])).toBe(1800);
   });
 

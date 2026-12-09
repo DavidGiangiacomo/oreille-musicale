@@ -2,6 +2,8 @@
 import { parseInversionItem } from '../core/exercise/chordQuestion';
 import type { FamilyId, TrackFamily } from '../core/exercise/question';
 import type { Presentation, RhythmPresentation } from '../core/exercise/rendition';
+import { parseCompetence } from '../core/exercise/families';
+import { parseRhythmCompetence } from '../core/rhythm/bar';
 import { CELLS, type BinaryCell } from '../core/rhythm/cells';
 import {
   CHORDS,
@@ -192,6 +194,14 @@ export function itemDescription(
     return `${scaleOrModeName(family, item)} (${SCALE_PRESENTATIONS[presentation] ?? presentation})`;
   }
   return itemLabel('inv', item);
+}
+
+/** Une compétence d'après son identifiant (« rhy:des:click », « int:M3:asc »), ou l'identifiant. */
+export function competenceDescription(id: string): string {
+  const parsed = parseCompetence(id);
+  if (parsed) return itemDescription(parsed.family, parsed.item, parsed.presentation);
+  const rhythm = parseRhythmCompetence(id);
+  return rhythm ? itemDescription('rhy', rhythm.cell, rhythm.presentation) : id;
 }
 
 /** Titre d'un contexte de réponse : « Intervalles ascendants », « Accords plaqués ». */

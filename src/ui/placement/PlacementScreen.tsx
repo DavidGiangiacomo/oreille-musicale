@@ -2,18 +2,33 @@ import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import {
   CURRICULUM_VERSION,
-  PLACEMENT_TRACKS,
   STEPS,
+  TRACKS,
   type TrackDef,
   type TrackId,
 } from '../../core/curriculum';
 import { competenceId, createQuestion, type Question } from '../../core/exercise/families';
+import type { RhythmPresentation } from '../../core/exercise/rendition';
 import { attemptFromEntry, type ProgressEvent, type SessionRecord } from '../../core/journal';
 import { projectSteps } from '../../core/progress/projection';
 import { createRandom } from '../../core/random';
+import { attemptsFromBar } from '../../core/rhythm/attempts';
+import {
+  BEATS_PER_BAR,
+  createRhythmBar,
+  evaluateBar,
+  type BarMetrics,
+  type BarResult,
+  type RhythmBar,
+} from '../../core/rhythm/bar';
+import type { BinaryCell } from '../../core/rhythm/cells';
+import { playableChoices } from '../../core/rhythm/plan';
 import {
   PLACEMENT,
   placementTiers,
+  RHYTHM_PLACEMENT,
+  rhythmTierPassed,
+  rhythmTierPlan,
   tierPassed,
   tierPlan,
   type PlacementTier,
@@ -26,6 +41,7 @@ import { stepTitle } from '../progress/labels';
 import { useJournalData } from '../progress/useJournalData';
 import { AudioGate } from '../question/AudioGate';
 import { QuestionPlayer } from '../question/QuestionPlayer';
+import { RhythmPlayer } from '../rhythm/RhythmPlayer';
 import { useSettings } from '../settings/settingsContext';
 import { card, cardTitle, muted, primaryButton, secondaryButton } from '../styles';
 
@@ -42,7 +58,7 @@ export function PlacementHub() {
         subtitle="Tu as déjà des bases ? Chaque test valide d’emblée les étapes que tu maîtrises, en 10 minutes au plus."
       />
       {states &&
-        PLACEMENT_TRACKS.map((track) => {
+        TRACKS.map((track) => {
           const tiers = placementTiers(
             track,
             STEPS,
@@ -92,13 +108,22 @@ type Stage =
       result: QuestionResult | null;
       correct: number;
     }
+  | {
+      kind: 'bar';
+      tier: number;
+      index: number;
+      bar: RhythmBar;
+      result: BarResult | null;
+      /** Temps justes du palier. */
+      correct: number;
+    }
   | { kind: 'between'; tier: number }
   | { kind: 'done'; passedTiers: number };
 
 /** Test de positionnement d'un parcours. */
 export function PlacementScreen() {
   const { trackId = '' } = useParams();
-  const track = PLACEMENT_TRACKS.find((candidate) => candidate.id === trackId);
+  const track = TRACKS.find((candidate) => candidate.id === trackId);
   const data = useJournalData();
   if (!track) {
     return (
@@ -116,12 +141,41 @@ export function PlacementScreen() {
   return <PlacementRun key={track.id} track={track} tiers={tiers} />;
 }
 
+/**
+ * Unité d'un palier : des questions, ou des mesures de rythme jugées temps par temps
+ * (§12.7) ; le seuil reste de 5/6.
+ */
+function tierUnit(rhythm: boolean) {
+  return rhythm
+    ? {
+        length: RHYTHM_PLACEMENT.bars,
+        answers: RHYTHM_PLACEMENT.bars * BEATS_PER_BAR,
+        passMin: RHYTHM_PLACEMENT.passMin,
+        passed: rhythmTierPassed,
+        size: `${RHYTHM_PLACEMENT.bars} mesures`,
+        needed: `${RHYTHM_PLACEMENT.passMin} temps justes sur ${RHYTHM_PLACEMENT.bars * BEATS_PER_BAR}`,
+      }
+    : {
+        length: PLACEMENT.questionsPerTier,
+        answers: PLACEMENT.questionsPerTier,
+        passMin: PLACEMENT.passMin,
+        passed: tierPassed,
+        size: `${PLACEMENT.questionsPerTier} questions`,
+        needed: `${PLACEMENT.passMin} bonnes réponses sur ${PLACEMENT.questionsPerTier}`,
+      };
+}
+
 function PlacementRun({ track, tiers: initial }: { track: TrackDef; tiers: PlacementTier[] }) {
   const { settings } = useSettings();
+  const rhythm = track.family === 'rhy';
+  const unit = tierUnit(rhythm);
   // Paliers figés au démarrage : valider un palier change la progression, pas le test en cours.
   const [tiers] = useState(initial);
   const [random] = useState(() => createRandom(newSeed()));
-  const [plans] = useState(() => tiers.map((tier) => tierPlan(tier, random)));
+  const [plans] = useState(() => (rhythm ? [] : tiers.map((tier) => tierPlan(tier, random))));
+  const [barPlans] = useState(() =>
+    rhythm ? tiers.map((tier) => rhythmTierPlan(tier, random)) : [],
+  );
   const [session] = useState<SessionRecord>(() => ({
     id: newId(),
     kind: 'placement',
@@ -148,7 +202,30 @@ function PlacementRun({ track, tiers: initial }: { track: TrackDef; tiers: Place
     });
   }
 
+  function barFor(tierIndex: number, index: number, previous: RhythmBar | null): RhythmBar {
+    const tier = tiers[tierIndex] as PlacementTier;
+    return createRhythmBar({
+      cells: barPlans[tierIndex]?.[index] as BinaryCell[],
+      choices: playableChoices(tier.step.items),
+      presentation: tier.step.presentation as RhythmPresentation,
+      tempo: 'normal',
+      random,
+      previous: previous ? { cells: previous.cells, midi: previous.midi } : null,
+    });
+  }
+
   function startTier(tierIndex: number, previous: number | null) {
+    if (rhythm) {
+      setStage({
+        kind: 'bar',
+        tier: tierIndex,
+        index: 0,
+        bar: barFor(tierIndex, 0, null),
+        result: null,
+        correct: 0,
+      });
+      return;
+    }
     setStage({
       kind: 'question',
       tier: tierIndex,
@@ -157,6 +234,23 @@ function PlacementRun({ track, tiers: initial }: { track: TrackDef; tiers: Place
       result: null,
       correct: 0,
     });
+  }
+
+  function answerBar(answers: BinaryCell[], metrics: BarMetrics) {
+    if (stage.kind !== 'bar' || stage.result) return;
+    const result = evaluateBar(stage.bar, answers, metrics);
+    const correct = result.correct.filter(Boolean).length;
+    setStage({ ...stage, result, correct: stage.correct + correct });
+    for (const attempt of attemptsFromBar(stage.bar, result, {
+      newId,
+      sessionId: session.id,
+      at: Date.now(),
+      instrument: settings.instrument,
+      activity: 'placement',
+      stepId: tiers[stage.tier]?.step.id as string,
+    })) {
+      writer.recordAttempt(attempt);
+    }
   }
 
   function answer(item: string, metrics: AnswerMetrics) {
@@ -196,24 +290,24 @@ function PlacementRun({ track, tiers: initial }: { track: TrackDef; tiers: Place
   }
 
   function next() {
-    if (stage.kind !== 'question' || !stage.result) return;
-    const plan = plans[stage.tier] ?? [];
-    if (stage.index + 1 < plan.length) {
-      setStage({
-        ...stage,
-        index: stage.index + 1,
-        question: questionFor(stage.tier, stage.index + 1, stage.question.anchor),
-        result: null,
-      });
+    if ((stage.kind !== 'question' && stage.kind !== 'bar') || !stage.result) return;
+    if (stage.index + 1 < unit.length) {
+      if (stage.kind === 'bar') {
+        const bar = barFor(stage.tier, stage.index + 1, stage.bar);
+        setStage({ ...stage, index: stage.index + 1, bar, result: null });
+      } else {
+        const question = questionFor(stage.tier, stage.index + 1, stage.question.anchor);
+        setStage({ ...stage, index: stage.index + 1, question, result: null });
+      }
       return;
     }
     const tier = tiers[stage.tier] as PlacementTier;
-    if (!tierPassed(stage.correct)) {
+    if (!unit.passed(stage.correct)) {
       writer.endSession();
       setStage({ kind: 'done', passedTiers: stage.tier });
       return;
     }
-    validateTier(tier, stage.correct / PLACEMENT.questionsPerTier);
+    validateTier(tier, stage.correct / unit.answers);
     if (stage.tier + 1 >= tiers.length) {
       writer.endSession();
       setStage({ kind: 'done', passedTiers: tiers.length });
@@ -253,7 +347,7 @@ function PlacementRun({ track, tiers: initial }: { track: TrackDef; tiers: Place
           <p>
             {stage.passedTiers === total
               ? 'Tous les paliers sont réussis.'
-              : `Palier ${stage.passedTiers + 1} non réussi : il fallait ${PLACEMENT.passMin} bonnes réponses sur ${PLACEMENT.questionsPerTier}.`}
+              : `Palier ${stage.passedTiers + 1} non réussi : il fallait ${unit.needed}.`}
           </p>
           {validated.length > 0 && (
             <p className={muted}>
@@ -280,7 +374,8 @@ function PlacementRun({ track, tiers: initial }: { track: TrackDef; tiers: Place
 
   const tierIndex = stage.kind === 'intro' ? 0 : stage.tier;
   const tier = tiers[tierIndex] as PlacementTier;
-  const done = stage.kind === 'question' ? stage.index + (stage.result ? 1 : 0) : 0;
+  const done =
+    stage.kind === 'question' || stage.kind === 'bar' ? stage.index + (stage.result ? 1 : 0) : 0;
 
   return (
     <main className="mx-auto flex max-w-xl flex-col gap-5 px-4 py-6">
@@ -291,13 +386,13 @@ function PlacementRun({ track, tiers: initial }: { track: TrackDef; tiers: Place
         aside={`Palier ${tierIndex + 1} / ${total}`}
         subtitle={stepTitle(tier.step)}
       />
-      <ProgressBar label="Progression du palier" value={done} max={PLACEMENT.questionsPerTier} />
+      <ProgressBar label="Progression du palier" value={done} max={unit.length} />
       {stage.kind === 'intro' && (
         <section className={card}>
           <p>
-            {total} palier{total > 1 ? 's' : ''} au plus, de {PLACEMENT.questionsPerTier} questions
-            chacun. Le test s’arrête au premier palier où tu as moins de {PLACEMENT.passMin} bonnes
-            réponses ; les étapes des paliers réussis sont validées.
+            {total} palier{total > 1 ? 's' : ''} au plus, de {unit.size} chacun. Le test s’arrête au
+            premier palier où tu n’as pas {unit.needed} ; les étapes des paliers réussis sont
+            validées.
           </p>
           <AudioGate label="Activer le son et commencer">
             <button type="button" className={primaryButton} onClick={() => startTier(0, null)}>
@@ -332,6 +427,21 @@ function PlacementRun({ track, tiers: initial }: { track: TrackDef; tiers: Place
             </button>
           </div>
         </section>
+      )}
+      {stage.kind === 'bar' && (
+        <AudioGate label="Activer le son">
+          <RhythmPlayer
+            key={`${stage.tier}:${stage.index}`}
+            bar={stage.bar}
+            result={stage.result}
+            onAnswer={answerBar}
+            onNext={next}
+            brief
+            announcement={`Mesure ${stage.index + 1} sur ${unit.length} du palier ${tierIndex + 1} : écoute, puis écris chaque temps.`}
+            nextLabel={stage.index + 1 < unit.length ? 'Mesure suivante' : 'Fin du palier'}
+            allowAutoAdvance={stage.index + 1 < unit.length}
+          />
+        </AudioGate>
       )}
       {stage.kind === 'question' && (
         <AudioGate label="Activer le son">
