@@ -1,9 +1,11 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { getStep, stepsOfTrack, TRACKS, type StepDef, type TrackDef } from '../../core/curriculum';
 import type { StepState, StepStatus } from '../../core/progress/projection';
 import { ProgressBar, ScreenHeader } from '../components/ScreenParts';
 import {
   columnLabel,
+  expertLabel,
   newItemsLabel,
   PHASE_LABELS,
   STATUS_LABELS,
@@ -29,6 +31,12 @@ const CELL_ICONS: Record<StepStatus, string> = {
   locked: '🔒',
 };
 
+function stateDetail(state: StepState): string {
+  return state.status === 'in_progress' && state.phase
+    ? PHASE_LABELS[state.phase]
+    : STATUS_LABELS[state.status];
+}
+
 function StepCell({
   step,
   state,
@@ -38,10 +46,7 @@ function StepCell({
   state: StepState;
   rowLabel: string;
 }) {
-  const detail =
-    state.status === 'in_progress' && state.phase
-      ? PHASE_LABELS[state.phase]
-      : STATUS_LABELS[state.status];
+  const detail = stateDetail(state);
   const label = `${rowLabel}, étape ${step.column} (${newItemsLabel(step).toLowerCase()}) : ${detail.toLowerCase()}`;
   const className = `flex min-h-12 flex-col items-center justify-center rounded-lg px-1 text-xs ring-1 ${CELL_STYLES[state.status]}`;
   const content = (
@@ -54,6 +59,28 @@ function StepCell({
       </span>
     </>
   );
+  return (
+    <StepLink step={step} state={state} label={label} className={className}>
+      {content}
+    </StepLink>
+  );
+}
+
+/** Lien vers une étape ouverte ; une étape verrouillée n'est qu'une image décrite. */
+function StepLink({
+  step,
+  state,
+  label,
+  className,
+  children,
+}: {
+  step: StepDef;
+  state: StepState;
+  label: string;
+  className: string;
+  children: ReactNode;
+}) {
+  const content = children;
   if (state.status === 'locked') {
     return (
       <span className={className} role="img" aria-label={label}>
@@ -72,9 +99,59 @@ function StepCell({
   );
 }
 
+/**
+ * Chapitre Expert (§7.2) : une étape par ligne, chacune ouverte par la précédente, la
+ * première quand toute la grille est validée.
+ */
+function ExpertChapter({ steps, states }: { steps: StepDef[]; states: Map<string, StepState> }) {
+  const first = steps[0];
+  if (!first) return null;
+  const id = `expert-${first.track}`;
+  return (
+    <div className="flex flex-col gap-2">
+      <h3 id={id} className="text-sm font-semibold">
+        Chapitre Expert
+      </h3>
+      <p className={`text-xs ${muted}`}>
+        S’ouvre quand toute la grille est validée : toutes les cellules, d’autres mesures, des
+        dictées de deux mesures et un timbre différent à chaque question.
+      </p>
+      <ol aria-labelledby={id} className="flex flex-col gap-1.5">
+        {steps.map((step) => {
+          const state = states.get(step.id);
+          if (!state) return null;
+          const detail = stateDetail(state);
+          return (
+            <li key={step.id}>
+              <StepLink
+                step={step}
+                state={state}
+                label={`Expert, étape ${step.column} : ${expertLabel(step).toLowerCase()} — ${detail.toLowerCase()}`}
+                className={`flex min-h-12 items-center gap-3 rounded-lg px-3 text-sm ring-1 ${CELL_STYLES[state.status]}`}
+              >
+                <span aria-hidden="true" className="w-5 text-center text-base leading-none">
+                  {CELL_ICONS[state.status]}
+                </span>{' '}
+                <span aria-hidden="true" className="flex-1 leading-tight">
+                  <span className="font-semibold">{step.column}</span> {expertLabel(step)}
+                </span>{' '}
+                <span aria-hidden="true" className="text-xs">
+                  {detail}
+                </span>
+              </StepLink>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
 function TrackGrid({ track, states }: { track: TrackDef; states: Map<string, StepState> }) {
   const { settings, updateSettings } = useSettings();
   const steps = stepsOfTrack(track.id);
+  const grid = steps.filter((step) => step.chapter === 'grid');
+  const expert = steps.filter((step) => step.chapter === 'expert');
   const validated = steps.filter((step) => states.get(step.id)?.status === 'validated').length;
   const active = settings.activeTracks.includes(track.id);
   const onlyActive = active && settings.activeTracks.length === 1;
@@ -125,7 +202,7 @@ function TrackGrid({ track, states }: { track: TrackDef; states: Map<string, Ste
         <tbody>
           {track.columns.map((_, index) => {
             const column = index + 1;
-            const rowSteps = steps.filter((step) => step.column === column);
+            const rowSteps = grid.filter((step) => step.column === column);
             const first = rowSteps[0];
             if (!first) return null;
             return (
@@ -154,6 +231,7 @@ function TrackGrid({ track, states }: { track: TrackDef; states: Map<string, Ste
           ? 'Une étape s’ouvre quand celle du dessus (élément précédent) et celle de gauche (présentation plus facile) sont validées.'
           : 'Chaque étape s’ouvre quand la précédente est validée.'}
       </p>
+      <ExpertChapter steps={expert} states={states} />
       <Link
         to={`/positionnement/${track.id}`}
         className="text-sm font-medium underline underline-offset-4"

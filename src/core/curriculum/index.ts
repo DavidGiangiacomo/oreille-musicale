@@ -10,7 +10,10 @@ import { MODES_TRACK, SCALES_TRACK } from './scales';
 import type { QuestionStep, StepDef, TrackDef, TrackId } from './types';
 
 export type {
+  BarShape,
+  ExpertStepDef,
   QuestionStep,
+  StepChapter,
   StepDef,
   StepPhase,
   TrackColumn,
@@ -29,8 +32,9 @@ export { INTERVAL_LANDMARKS, landmarkKey, landmarksFor, type LandmarkDirection }
  * étape change (réponses, ordre, seuils) : le journal garde ainsi le contexte.
  * 2 : parcours Triades, Septièmes et Renversements. 3 : Gammes et Modes.
  * 4 : Rythme binaire. 5 : Rythme ternaire. 6 : ligne Mélodie des deux parcours de rythme.
+ * 7 : chapitre Expert des deux parcours de rythme.
  */
-export const CURRICULUM_VERSION = '6';
+export const CURRICULUM_VERSION = '7';
 
 /** Seuils de validation d'une étape (§7.3). */
 export const VALIDATION = { minAccuracy: 0.9, minNewItemAccuracy: 0.75 } as const;
@@ -108,10 +112,46 @@ export function buildSteps(track: TrackDef): StepDef[] {
         generation: { range, tempo: 'normal' },
         validation: { ...VALIDATION },
         requires,
+        chapter: 'grid',
       });
     });
   });
+  steps.push(...expertSteps(track, steps));
   return steps;
+}
+
+/**
+ * Chapitre Expert (§7.2) : après la dernière étape de la grille, des étapes sur tous ses
+ * éléments, en timbres variés, chacune ouverte par la précédente.
+ */
+function expertSteps(track: TrackDef, grid: readonly StepDef[]): StepDef[] {
+  const last = grid.at(-1);
+  if (!track.expert || !last) return [];
+  let previous = last.id;
+  return track.expert.map((def, index) => {
+    const id = `${track.prefix}.expert.${String(index + 1).padStart(2, '0')}`;
+    const step: StepDef = {
+      id,
+      track: track.id,
+      family: track.family,
+      chapter: 'expert',
+      row: track.rows.length,
+      column: index + 1,
+      presentation: def.presentation,
+      items: [...last.items],
+      answers: [...last.answers],
+      newItems: [],
+      contrast: {},
+      generation: { ...last.generation },
+      validation: { ...VALIDATION },
+      requires: [previous],
+      title: def.title,
+      ...(def.shape ? { shape: { ...def.shape } } : {}),
+      variedTimbres: true,
+    };
+    previous = id;
+    return step;
+  });
 }
 
 export const STEPS: readonly StepDef[] = TRACKS.flatMap(buildSteps);

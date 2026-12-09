@@ -3,6 +3,7 @@ import type {
   IntervalPresentation,
   Presentation,
   RhythmPresentation,
+  TimbreId,
 } from '../core/exercise/rendition';
 import type { RhythmFamily } from '../core/rhythm/meter';
 import { formatNote, INTERVALS, type IntervalCode, type NoteName } from '../core/theory';
@@ -24,6 +25,14 @@ export function presentationTitle(presentation: IntervalPresentation): string {
     harm: 'Intervalles harmoniques',
   }[presentation];
 }
+
+/** Nom de chaque timbre, dans les réglages et pour les timbres variés. */
+export const TIMBRE_LABELS: Readonly<Record<TimbreId, string>> = {
+  piano: 'Piano',
+  vibraphone: 'Vibraphone',
+  strings: 'Cordes',
+  pure: 'Son pur',
+};
 
 /** Présentation d'une dictée rythmique : « avec métronome ». */
 export function rhythmPresentationLabel(presentation: RhythmPresentation): string {

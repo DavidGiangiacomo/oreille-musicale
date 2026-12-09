@@ -3,8 +3,9 @@ import type { NoteEvent } from '../../core/exercise/rendition';
 import { barEvents, type BarMetrics, type BarResult, type RhythmBar } from '../../core/rhythm/bar';
 import { followMelody } from '../../core/rhythm/melody';
 import { CELLS, type RhythmCell } from '../../core/rhythm/cells';
-import { METERS } from '../../core/rhythm/meter';
+import { SIGNATURES } from '../../core/rhythm/meter';
 import { audioEngine } from '../audio';
+import { TIMBRE_LABELS } from '../format';
 import { answerIndexForCode, keyHint } from '../question/keys';
 import { useSettings } from '../settings/settingsContext';
 import { muted, primaryButton, secondaryButton } from '../styles';
@@ -77,6 +78,7 @@ export function RhythmPlayer({
   const perfect = result !== null && correctBeats === bar.cells.length;
   const autoAdvancing = perfect && settings.autoAdvance && allowAutoAdvance;
   const showSyllables = settings.rhythmSyllables === 'takadimi';
+  const several = bar.bars > 1;
 
   function play(events: readonly NoteEvent[]) {
     return audioEngine.play(events, { instrument: settings.instrument });
@@ -88,8 +90,15 @@ export function RhythmPlayer({
    */
   function eventsOf(cells: readonly RhythmCell[], bpm = bar.bpm) {
     const pitches = bar.melody ? followMelody(bar.cells, bar.melody.pitches, cells) : null;
-    return barEvents({ cells, bpm, midi: bar.midi, presentation: bar.presentation, pitches })
-      .events;
+    return barEvents({
+      cells,
+      bpm,
+      midi: bar.midi,
+      presentation: bar.presentation,
+      pitches,
+      signature: bar.meter,
+      instrument: bar.timbre,
+    }).events;
   }
 
   function replay() {
@@ -224,7 +233,9 @@ export function RhythmPlayer({
   return (
     <>
       <p className="text-lg font-semibold tabular-nums">
-        {bar.meter} · {METERS[bar.family].beatName} = {bar.bpm}
+        {bar.bars > 1 && `${bar.bars} mesures de `}
+        {bar.meter} · {SIGNATURES[bar.meter].beatName} = {bar.bpm}
+        {bar.timbre && ` · ${TIMBRE_LABELS[bar.timbre].toLowerCase()}`}
       </p>
       <div className="grid grid-cols-[3fr_2fr] gap-2">
         <button
@@ -252,7 +263,11 @@ export function RhythmPlayer({
 
       {asking ? (
         <>
-          <div role="group" aria-label="Ta mesure" className={`grid ${beatColumns(bar)} gap-1.5`}>
+          <div
+            role="group"
+            aria-label={several ? 'Tes mesures' : 'Ta mesure'}
+            className={`grid ${beatColumns(bar)} gap-1.5`}
+          >
             {draft.answers.map((cell, beat) => {
               const current = beat === draft.cursor;
               return (
@@ -342,7 +357,8 @@ export function RhythmPlayer({
           <p role="status" className="text-xl font-bold">
             {perfect ? (
               <>
-                <span aria-hidden="true">✓ </span>Mesure juste
+                <span aria-hidden="true">✓ </span>
+                {several ? 'Mesures justes' : 'Mesure juste'}
               </>
             ) : (
               <>
@@ -354,7 +370,7 @@ export function RhythmPlayer({
           </p>
 
           <BarRow
-            title={perfect ? 'La mesure' : 'Bonne réponse'}
+            title={perfect ? (several ? 'Les mesures' : 'La mesure') : 'Bonne réponse'}
             cells={bar.cells}
             columns={beatColumns(bar)}
             showSyllables={showSyllables}
@@ -396,9 +412,15 @@ export function RhythmPlayer({
   );
 }
 
-/** Une case par temps : 4 colonnes en 4/4, 2 en 6/8. */
+const BEAT_COLUMNS: Readonly<Record<number, string>> = {
+  2: 'grid-cols-2',
+  3: 'grid-cols-3',
+  4: 'grid-cols-4',
+};
+
+/** Une case par temps, une ligne par mesure : 4 colonnes en 4/4, 3 en 3/4, 2 en 2/4 et 6/8. */
 function beatColumns(bar: RhythmBar): string {
-  return bar.cells.length === 2 ? 'grid-cols-2' : 'grid-cols-4';
+  return BEAT_COLUMNS[SIGNATURES[bar.meter].beatsPerBar] ?? 'grid-cols-4';
 }
 
 /** Une mesure écrite, temps par temps, avec ses syllabes et, pour une réponse, le verdict. */

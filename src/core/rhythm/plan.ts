@@ -2,9 +2,9 @@
 // comptés à l'avance, regroupés en mesures jouables (docs/DESIGN.md §12.7).
 import { arrange } from '../session/plan';
 import { pick, type Random } from '../random';
-import { attackCount, canArrangeBar } from './bar';
+import { attackCount, canArrangeBar, meterFor, splitBars } from './bar';
 import { sortCells, type RhythmCell } from './cells';
-import { meterOfCells } from './meter';
+import { meterOfCells, type TimeSignature } from './meter';
 import { canPlayCells } from './series';
 
 /**
@@ -45,7 +45,7 @@ export function padToBars(
  * préférence un échange qui la rend jouable sans défaire une mesure déjà réparée,
  * sinon un échange qui lui donne plus de notes attaquées. Faux si rien n'aide.
  */
-function improveBar(bars: RhythmCell[][], index: number): boolean {
+function improveBar(bars: RhythmCell[][], index: number, signature: TimeSignature): boolean {
   const bar = bars[index] as RhythmCell[];
   const attacks = attackCount(bar);
   let fallback: (() => void) | null = null;
@@ -60,8 +60,8 @@ function improveBar(bars: RhythmCell[][], index: number): boolean {
         bar[i] = theirs;
         target[j] = mine;
         // Les mesures précédentes sont déjà réparées : elles doivent le rester.
-        const othersKept = other > index || canArrangeBar(target);
-        if (othersKept && canArrangeBar(bar)) return true;
+        const othersKept = other > index || canArrangeBar(target, signature);
+        if (othersKept && canArrangeBar(bar, signature)) return true;
         if (othersKept && !fallback && attackCount(bar) > attacks) {
           fallback = () => {
             bar[i] = theirs;
@@ -79,23 +79,24 @@ function improveBar(bars: RhythmCell[][], index: number): boolean {
 }
 
 /**
- * Regroupe des temps (autant que de mesures entières) en mesures, dans l'ordre. Une mesure qui
- * ne peut pas se jouer (trop de silences, une tenue sans note à prolonger) échange des
- * cellules avec d'autres mesures ; si rien n'y fait, elle sera réarrangée à l'écoute
- * (§12.4).
+ * Regroupe des temps (autant que de mesures entières) en mesures, dans l'ordre, dans la
+ * mesure de la grille de leur parcours ou celle donnée. Une mesure qui ne peut pas se
+ * jouer (trop de silences, une tenue sans note à prolonger) échange des cellules avec
+ * d'autres mesures ; si rien n'y fait, elle sera réarrangée à l'écoute (§12.4).
  */
-export function barsFromBeats(beats: readonly RhythmCell[]): RhythmCell[][] {
-  const { beatsPerBar, signature } = meterOfCells(beats);
+export function barsFromBeats(
+  beats: readonly RhythmCell[],
+  signature?: TimeSignature,
+): RhythmCell[][] {
+  const meter = meterFor(beats, signature);
+  const { beatsPerBar } = meter;
   if (beats.length % beatsPerBar !== 0) {
-    throw new Error(`${beats.length} temps ne font pas des mesures entières en ${signature}`);
+    throw new Error(`${beats.length} temps ne font pas des mesures entières en ${meter.signature}`);
   }
-  const bars: RhythmCell[][] = [];
-  for (let i = 0; i < beats.length; i += beatsPerBar) {
-    bars.push(beats.slice(i, i + beatsPerBar));
-  }
+  const bars = splitBars(beats, beatsPerBar);
   bars.forEach((bar, index) => {
-    for (let round = 0; round < beatsPerBar && !canArrangeBar(bar); round++) {
-      if (!improveBar(bars, index)) break;
+    for (let round = 0; round < beatsPerBar && !canArrangeBar(bar, meter.signature); round++) {
+      if (!improveBar(bars, index, meter.signature)) break;
     }
   });
   return bars;

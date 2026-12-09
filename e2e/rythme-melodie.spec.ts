@@ -4,17 +4,11 @@ import { expect, test, type Page } from '@playwright/test';
 // Ligne Mélodie de la dictée rythmique (§12.4) : le rythme porté par une courte
 // mélodie, après le seul décompte, en entraînement libre et dans les deux parcours.
 
-interface Sound {
-  midi: number;
-  start: number;
-  instrument?: string;
-}
-
 declare global {
   interface Window {
     __oreilleRythme?: string[];
     __oreilleMesure?: number;
-    __oreilleSons?: Sound[][];
+    __oreilleSons?: { midi: number; start: number; instrument?: string }[][];
   }
 }
 
@@ -111,14 +105,14 @@ test('les deux parcours de rythme ont une ligne Mélodie, après le décompte se
   await page.goto('./#/parcours');
 
   const binary = page.getByRole('region', { name: 'Rythme binaire' });
-  await expect(binary.getByText('0 / 36 étapes validées')).toBeVisible();
+  await expect(binary.getByText('0 / 40 étapes validées')).toBeVisible();
   await expect(
     binary.getByRole('cell', { name: /^Mélodie, étape 1 .* : verrouillée$/ }),
   ).toBeVisible();
   await expect(binary.getByRole('cell', { name: /^Mélodie, étape 12 / })).toBeVisible();
 
   const ternary = page.getByRole('region', { name: 'Rythme ternaire' });
-  await expect(ternary.getByText('0 / 18 étapes validées')).toBeVisible();
+  await expect(ternary.getByText('0 / 20 étapes validées')).toBeVisible();
   await expect(ternary.getByRole('cell', { name: /^Mélodie, étape 6 / })).toBeVisible();
   await test.step('parcours', () => audit(page));
 });

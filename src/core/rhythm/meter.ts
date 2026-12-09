@@ -1,6 +1,7 @@
 // Mesures de la dictée rythmique (docs/DESIGN.md §12.4) : 4/4 pour le parcours Rythme
-// binaire, 6/8 pour le parcours Rythme ternaire. Une cellule appartient à une seule
-// mesure : ses cellules suffisent à retrouver la mesure d'une série.
+// binaire, 6/8 pour le parcours Rythme ternaire, 2/4 et 3/4 au chapitre Expert. Une
+// cellule appartient à une seule famille : ses cellules suffisent à retrouver la mesure
+// d'une série, celle de la grille de son parcours.
 import type { Tempo } from '../exercise/rendition';
 import { BINARY_CELLS, isTernaryCell, TERNARY_CELLS, type RhythmCell } from './cells';
 
@@ -9,7 +10,8 @@ export type RhythmFamily = 'rhy' | 'rh6';
 
 export const RHYTHM_FAMILIES: readonly RhythmFamily[] = ['rhy', 'rh6'];
 
-export type TimeSignature = '4/4' | '6/8';
+/** Mesures : 4/4 et 6/8 pour les grilles, 2/4 et 3/4 au chapitre Expert. */
+export type TimeSignature = '4/4' | '2/4' | '3/4' | '6/8';
 
 export interface MeterDef {
   family: RhythmFamily;
@@ -23,25 +25,48 @@ export interface MeterDef {
   beatName: string;
   /** Tempo au temps, tiré à chaque question dans la plage du réglage de tempo. */
   bpmRanges: Readonly<Record<Tempo, readonly [number, number]>>;
-  /** Clics du décompte d'une mesure : place en temps, et accent. */
+  /** Durée du décompte, en temps. */
+  countInBeats: number;
+  /** Clics du décompte : place en temps, et accent. */
   countIn: readonly { at: number; accent: boolean }[];
   /** Notes attaquées au moins, par mesure. */
   minAttacks: number;
 }
 
-export const METERS: Readonly<Record<RhythmFamily, MeterDef>> = {
-  rhy: {
+const BINARY_TEMPOS: MeterDef['bpmRanges'] = {
+  slow: [54, 66],
+  normal: [66, 88],
+  fast: [88, 112],
+};
+
+/** Mesure binaire de `beats` temps, décomptée sur `countInBeats` temps, accent à chaque mesure. */
+function binaryMeter(
+  signature: TimeSignature,
+  beats: number,
+  countInBeats: number,
+  minAttacks: number,
+): MeterDef {
+  return {
     family: 'rhy',
-    signature: '4/4',
-    beatsPerBar: 4,
+    signature,
+    beatsPerBar: beats,
     cells: BINARY_CELLS,
     pulse: 'q',
     beatName: 'noire',
-    bpmRanges: { slow: [54, 66], normal: [66, 88], fast: [88, 112] },
-    countIn: [0, 1, 2, 3].map((at) => ({ at, accent: at === 0 })),
-    minAttacks: 2,
-  },
-  rh6: {
+    bpmRanges: BINARY_TEMPOS,
+    countInBeats,
+    countIn: Array.from({ length: countInBeats }, (_, at) => ({ at, accent: at % beats === 0 })),
+    minAttacks,
+  };
+}
+
+export const SIGNATURES: Readonly<Record<TimeSignature, MeterDef>> = {
+  '4/4': binaryMeter('4/4', 4, 4, 2),
+  // Une mesure de deux temps se décompte deux fois : un seul « un, deux » serait trop court
+  // pour prendre le tempo.
+  '2/4': binaryMeter('2/4', 2, 4, 1),
+  '3/4': binaryMeter('3/4', 3, 3, 2),
+  '6/8': {
     family: 'rh6',
     signature: '6/8',
     beatsPerBar: 2,
@@ -50,6 +75,7 @@ export const METERS: Readonly<Record<RhythmFamily, MeterDef>> = {
     beatName: 'noire pointée',
     // Les plages du 4/4, aux deux tiers environ : la croche garde un débit voisin.
     bpmRanges: { slow: [36, 44], normal: [44, 60], fast: [60, 76] },
+    countInBeats: 2,
     // Six croches, accentuées sur 1 et 4 : la division en trois s'entend avant la mesure.
     countIn: [0, 1, 2, 3, 4, 5].map((eighth) => ({ at: eighth / 3, accent: eighth % 3 === 0 })),
     // Une mesure de deux temps : une note tenue sur toute la mesure suffit.
@@ -57,11 +83,17 @@ export const METERS: Readonly<Record<RhythmFamily, MeterDef>> = {
   },
 };
 
+/** Mesure de chaque parcours : celle de sa grille. */
+export const METERS: Readonly<Record<RhythmFamily, MeterDef>> = {
+  rhy: SIGNATURES['4/4'],
+  rh6: SIGNATURES['6/8'],
+};
+
 export function isRhythmFamily(family: string): family is RhythmFamily {
   return (RHYTHM_FAMILIES as readonly string[]).includes(family);
 }
 
-/** Mesure d'une cellule. */
+/** Mesure de la grille où se trouve une cellule. */
 export function meterOfCell(cell: RhythmCell): MeterDef {
   return isTernaryCell(cell) ? METERS.rh6 : METERS.rhy;
 }

@@ -33,6 +33,29 @@ export const RHYTHM_TRACK: TrackDef = {
   ],
   // Note des mesures (§12.4) : une seule, tirée dans ce registre.
   range: ['C4', 'C5'],
+  // Chapitre Expert (§12.7) : toutes les cellules, d'autres mesures, deux mesures par question.
+  expert: [
+    {
+      presentation: 'count',
+      title: 'Mesures à 2/4',
+      shape: { signature: '2/4', bars: 2 },
+    },
+    {
+      presentation: 'count',
+      title: 'Mesures à 3/4',
+      shape: { signature: '3/4', bars: 1 },
+    },
+    {
+      presentation: 'count',
+      title: 'Deux mesures de 4/4',
+      shape: { signature: '4/4', bars: 2 },
+    },
+    {
+      presentation: 'melody',
+      title: 'Deux mesures de 4/4',
+      shape: { signature: '4/4', bars: 2 },
+    },
+  ],
 };
 
 /**
@@ -56,4 +79,16 @@ export const RHYTHM_TERNARY_TRACK: TrackDef = {
   ],
   range: ['C4', 'C5'],
   unlockedBy: ['rhy.click.03'],
+  expert: [
+    {
+      presentation: 'count',
+      title: 'Deux mesures de 6/8',
+      shape: { signature: '6/8', bars: 2 },
+    },
+    {
+      presentation: 'melody',
+      title: 'Deux mesures de 6/8',
+      shape: { signature: '6/8', bars: 2 },
+    },
+  ],
 };

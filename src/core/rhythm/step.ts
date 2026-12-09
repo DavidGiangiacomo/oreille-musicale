@@ -1,8 +1,9 @@
 // Déroulé d'une étape de rythme (docs/DESIGN.md §12.7) : les phases et les seuils des
 // autres étapes (§7.3), comptés en temps ; chaque question est une mesure (4 temps en
-// 4/4, 2 en 6/8).
+// 4/4, 2 en 6/8), ou au chapitre Expert la forme de l'étape (deux mesures de 2/4, une
+// de 3/4…).
 import type { StepDef, StepPhase } from '../curriculum';
-import type { RhythmPresentation, Tempo } from '../exercise/rendition';
+import { TIMBRES, type RhythmPresentation, type Tempo } from '../exercise/rendition';
 import { selectWithFocus, type AskedItem } from '../exercise/selection';
 import { pick, randomInt, type Random } from '../random';
 import {
@@ -13,25 +14,38 @@ import {
   trainingDifficulty,
   type StepResult,
 } from '../session/step';
-import { createRhythmBar, parseRhythmCompetence, type BarResult, type RhythmBar } from './bar';
+import {
+  createRhythmBar,
+  parseRhythmCompetence,
+  type BarResult,
+  type PreviousBar,
+  type RhythmBar,
+} from './bar';
 import { sortCells, type RhythmCell } from './cells';
-import { isRhythmFamily, meterOfCells, METERS, type MeterDef } from './meter';
+import { isRhythmFamily, METERS, SIGNATURES, type MeterDef } from './meter';
 import { barsFromBeats, playableChoices } from './plan';
 
 export type RhythmPhase = Exclude<StepPhase, 'discover'>;
-
-/** Mesure précédente : la suivante n'a ni les mêmes cellules dans le même ordre, ni la même note. */
-export type PreviousBar = { cells: readonly RhythmCell[]; midi: number } | null;
 
 function presentationOf(step: StepDef): RhythmPresentation {
   if (!isRhythmFamily(step.family)) throw new Error(`Étape sans rythme : ${step.id}`);
   return step.presentation as RhythmPresentation;
 }
 
-/** Mesure d'une étape de rythme. */
+/** Mesure d'une étape de rythme : celle de la grille, ou celle de l'étape Expert. */
 export function stepMeter(step: StepDef): MeterDef {
   if (!isRhythmFamily(step.family)) throw new Error(`Étape sans rythme : ${step.id}`);
-  return METERS[step.family];
+  return step.shape ? SIGNATURES[step.shape.signature] : METERS[step.family];
+}
+
+/** Mesures par question d'une étape (une, sauf au chapitre Expert). */
+export function stepBars(step: StepDef): number {
+  return step.shape?.bars ?? 1;
+}
+
+/** Temps par question d'une étape : 4 en 4/4, 3 en 3/4, 8 pour deux mesures de 4/4. */
+export function questionBeats(step: StepDef): number {
+  return stepMeter(step).beatsPerBar * stepBars(step);
 }
 
 /**
@@ -70,6 +84,7 @@ export function beatResults(bar: RhythmBar, result: BarResult): StepResult[] {
  * nouvelles dans une part `share` des temps, et au moins une fois par mesure (§12.4).
  */
 function drawStepCells(
+  beats: number,
   choices: readonly RhythmCell[],
   fresh: readonly RhythmCell[],
   share: number,
@@ -77,13 +92,12 @@ function drawStepCells(
   random: Random,
 ): RhythmCell[] {
   const drawn: RhythmCell[] = [];
-  const { beatsPerBar } = meterOfCells(choices);
-  for (let i = 0; i < beatsPerBar; i++) {
+  for (let i = 0; i < beats; i++) {
     const known = [...history, ...drawn.map((item) => ({ item, correct: null }))];
     drawn.push(selectWithFocus(choices, fresh, share, known as AskedItem<RhythmCell>[], random));
   }
   if (fresh.length > 0 && !drawn.some((cell) => fresh.includes(cell))) {
-    drawn[randomInt(random, 0, beatsPerBar - 1)] = pick(random, fresh);
+    drawn[randomInt(random, 0, beats - 1)] = pick(random, fresh);
   }
   return drawn;
 }
@@ -96,7 +110,7 @@ export interface RhythmStepBarOptions {
   /** Temps de la phase en cours, pour l'ajustement de la difficulté. */
   phaseResults: readonly StepResult[];
   random: Random;
-  previous: PreviousBar;
+  previous: PreviousBar | null;
   /** En test : les cellules prévues pour cette mesure. */
   planned?: readonly RhythmCell[];
 }
@@ -114,6 +128,9 @@ export function nextRhythmBar(options: RhythmStepBarOptions): RhythmBar {
     tempo: rhythmTempo(phase, phaseResults),
     random,
     previous,
+    signature: stepMeter(step).signature,
+    bars: stepBars(step),
+    ...(step.variedTimbres ? { timbres: TIMBRES } : {}),
   };
   if (phase === 'test') {
     if (!planned) throw new Error('Test : mesure prévue manquante');
@@ -126,7 +143,14 @@ export function nextRhythmBar(options: RhythmStepBarOptions): RhythmBar {
   for (let attempt = 0; attempt < FRESH_ATTEMPTS; attempt++) {
     bar = createRhythmBar({
       ...base,
-      cells: drawStepCells(choices, fresh, FOCUS_SHARE[phase], history, random),
+      cells: drawStepCells(
+        questionBeats(step),
+        choices,
+        fresh,
+        FOCUS_SHARE[phase],
+        history,
+        random,
+      ),
       keep: fresh,
     });
     // Une mesure réarrangée (trop de silences) peut avoir perdu la cellule nouvelle.
@@ -136,16 +160,21 @@ export function nextRhythmBar(options: RhythmStepBarOptions): RhythmBar {
 }
 
 /**
- * Plan du test, mesure par mesure : le plan des autres étapes (4 temps par cellule,
- * entre 12 et 30, ≈ 30 % sur les nouvelles), complété jusqu'à une mesure entière.
+ * Plan du test, question par question : le plan des autres étapes (4 temps par cellule,
+ * entre 12 et 30, ≈ 30 % sur les nouvelles), complété jusqu'à une question entière, et
+ * regroupé en mesures jouables (deux par question pour les dictées de deux mesures).
  */
 export function createRhythmTestPlan(step: StepDef, random: Random): RhythmCell[][] {
   const beats = sortCells(step.items);
   const plan = createTestPlan(step, random) as RhythmCell[];
-  const { beatsPerBar } = stepMeter(step);
-  const length = Math.ceil(testLength(step) / beatsPerBar) * beatsPerBar;
+  const perQuestion = questionBeats(step);
+  const length = Math.ceil(testLength(step) / perQuestion) * perQuestion;
   while (plan.length < length) plan.push(pick(random, beats));
-  return barsFromBeats(plan);
+  const bars = barsFromBeats(plan, stepMeter(step).signature);
+  const count = stepBars(step);
+  return Array.from({ length: bars.length / count }, (_, i) =>
+    bars.slice(i * count, (i + 1) * count).flat(),
+  );
 }
 
 /** Tempos des exemples de découverte : la cellule s'entend lente, modérée, puis rapide. */
@@ -170,7 +199,7 @@ function discoveryBar(
   cells: RhythmCell[],
   tempo: Tempo,
   random: Random,
-  previous: PreviousBar,
+  previous: PreviousBar | null,
 ): RhythmBar {
   return createRhythmBar({
     cells,
@@ -190,7 +219,7 @@ function discoveryBar(
  */
 export function discoveryBars(step: StepDef, cell: RhythmCell, random: Random): RhythmBar[] {
   const cells = discoveryCells(step, cell);
-  let previous: PreviousBar = null;
+  let previous: PreviousBar | null = null;
   return DISCOVERY_TEMPOS.map((tempo) => {
     const bar = discoveryBar(step, cells, tempo, random, previous);
     previous = { cells: bar.cells, midi: bar.midi };

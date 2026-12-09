@@ -3,6 +3,8 @@ import type { StepStatus } from '../../core/progress/projection';
 import { isRhythmFamily } from '../../core/rhythm/meter';
 import { parseInversionItem } from '../../core/exercise/chordQuestion';
 import type { ChordQuality } from '../../core/theory';
+import type { RhythmPresentation } from '../../core/exercise/rendition';
+import { rhythmPresentationLabel } from '../format';
 import { answerLabel, answersList, chordName, itemName, itemShort } from '../items';
 
 export const PHASE_LABELS: Record<StepPhase, string> = {
@@ -36,8 +38,17 @@ function inversionQualities(items: readonly string[]): ChordQuality[] {
   return qualities;
 }
 
+/** Étape du chapitre Expert : « Mesures à 3/4, décompte seul ». */
+export function expertLabel(step: StepDef): string {
+  const title = step.title ?? 'Expert';
+  return isRhythmFamily(step.family)
+    ? `${title}, ${rhythmPresentationLabel(step.presentation as RhythmPresentation)}`
+    : title;
+}
+
 /** Libellé de colonne : « 3M, 5J, 8J », « + 4J », « + ° », « M + m · Fond., 1er, 2e ». */
 export function columnLabel(step: StepDef): string {
+  if (step.chapter === 'expert') return step.title ?? 'Expert';
   if (step.family === 'inv') {
     const qualities = inversionQualities(step.items).map((q) => itemShort('chd', q));
     return `${qualities.join(' + ')} · ${answersList('inv', step.answers)}`;
@@ -48,6 +59,7 @@ export function columnLabel(step: StepDef): string {
 
 /** Ce que l'étape introduit : « Quarte juste », « Accord de quinte diminuée ». */
 export function newItemsLabel(step: StepDef): string {
+  if (step.chapter === 'expert') return expertLabel(step);
   if (step.family === 'inv') {
     if (step.newItems.length === 0) {
       return `${listOf(inversionQualities(step.items).map(chordName))} mêlés`;
@@ -69,14 +81,20 @@ export function newItemsLabel(step: StepDef): string {
   return listOf(names);
 }
 
-/** « Intervalles ascendants · étape 4 », « Triades plaquées · étape 2 ». */
+/** « Intervalles ascendants · étape 4 », « Triades plaquées · étape 2 », « Rythme binaire · Expert · étape 1 ». */
 export function stepTitle(step: StepDef): string {
+  if (step.chapter === 'expert') {
+    return `${getTrack(step.track).name} · Expert · étape ${step.column}`;
+  }
   const row = getTrack(step.track).rows[step.row];
   return `${row?.title ?? getTrack(step.track).name} · étape ${step.column}`;
 }
 
 /** Sous-titre d'une étape : « Nouveau : Quarte juste (4J) », « Premiers repères : … ». */
 export function stepSubtitle(step: StepDef): string {
+  if (step.chapter === 'expert') {
+    return `Expert : ${expertLabel(step)}${step.variedTimbres ? ', timbres variés' : ''}`;
+  }
   if (step.family === 'inv') {
     return step.newItems.length === 0
       ? `Révision : ${newItemsLabel(step).toLowerCase()}`
