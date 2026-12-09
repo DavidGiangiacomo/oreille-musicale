@@ -1,4 +1,5 @@
 import type { StepDef } from '../../core/curriculum';
+import { isRhythmFamily } from '../../core/rhythm/meter';
 import {
   READINESS,
   trainingDifficulty,
@@ -48,7 +49,7 @@ export function TrainingStatus({
   const difficulty = trainingDifficulty(results);
   const remaining = READINESS.window - results.length;
   // En rythme, les compteurs portent sur les temps des mesures (§12.7).
-  const beats = step.family === 'rhy';
+  const beats = isRhythmFamily(step.family);
   const s = remaining > 1 ? 's' : '';
   return (
     <section

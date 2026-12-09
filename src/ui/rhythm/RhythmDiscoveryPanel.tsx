@@ -1,8 +1,14 @@
 import { useState } from 'react';
 import type { StepDef, StepPhase } from '../../core/curriculum';
 import type { RhythmBar } from '../../core/rhythm/bar';
-import { CELLS, syllablesOf, type BinaryCell } from '../../core/rhythm/cells';
-import { comparisonBar, discoveryBars, DISCOVERY_TEMPOS } from '../../core/rhythm/step';
+import { CELLS, syllablesOf, type RhythmCell } from '../../core/rhythm/cells';
+import {
+  comparisonBar,
+  discoveryBars,
+  discoveryCells,
+  DISCOVERY_TEMPOS,
+  stepMeter,
+} from '../../core/rhythm/step';
 import type { Random } from '../../core/random';
 import { audioEngine } from '../audio';
 import { PHASE_LABELS } from '../progress/labels';
@@ -15,15 +21,25 @@ const TEMPO_LABELS = ['Lent', 'Modéré', 'Rapide'] as const;
 
 const lower = (text: string) => text.replace(/^./, (c) => c.toLowerCase());
 
-/** Une mesure écrite en petit, pour montrer ce qu'on va entendre. */
-function BarPreview({ cells }: { cells: readonly BinaryCell[] }) {
+/**
+ * Quatre temps écrits en petit, pour montrer ce qu'on va entendre : une mesure de 4/4,
+ * ou deux de 6/8, séparées par une barre.
+ */
+function BarPreview({ cells, beatsPerBar }: { cells: readonly RhythmCell[]; beatsPerBar: number }) {
   return (
     <ol
       aria-hidden="true"
       className="grid grid-cols-4 gap-1 rounded-lg bg-white p-1 dark:bg-slate-900"
     >
       {cells.map((cell, beat) => (
-        <li key={beat} className="flex justify-center">
+        <li
+          key={beat}
+          className={`flex justify-center ${
+            beat > 0 && beat % beatsPerBar === 0
+              ? 'border-l-2 border-slate-400 dark:border-slate-500'
+              : ''
+          }`}
+        >
           <CellGlyph cell={cell} scale={0.4} staff />
         </li>
       ))}
@@ -51,14 +67,21 @@ export function RhythmDiscoveryPanel({
 }) {
   const { settings } = useSettings();
   const [playing, setPlaying] = useState<string>('');
-  const cells = step.newItems as BinaryCell[];
+  const cells = step.newItems as RhythmCell[];
   const several = cells.length > 1;
   const showSyllables = settings.rhythmSyllables === 'takadimi';
+  const meter = stepMeter(step);
+  const pulse = CELLS[meter.pulse].name;
+  /** « Noire, croche pointée, noire, double croche » : ce que fait entendre un exemple. */
+  const heard = (cell: RhythmCell, neighbor: RhythmCell = cell) =>
+    discoveryCells(step, cell, neighbor)
+      .map((code, i) => (i === 0 ? CELLS[code].name : lower(CELLS[code].name)))
+      .join(', ');
 
   function play(bar: RhythmBar, description: string) {
     onListen();
     audioEngine.play(bar.events, { instrument: settings.instrument });
-    setPlaying(`${description} · noire = ${bar.bpm}`);
+    setPlaying(`${description} · ${meter.beatName} = ${bar.bpm}`);
   }
 
   return (
@@ -67,8 +90,10 @@ export function RhythmDiscoveryPanel({
         Découverte
       </h2>
       <p className={muted}>
-        Écoute {several ? 'chaque cellule' : 'la nouvelle cellule'} entre des noires, lentement puis
-        plus vite. Bats la pulsation du pied ou de la main : chaque cellule dure un temps.
+        Écoute {several ? 'chaque cellule' : 'la nouvelle cellule'} entre des{' '}
+        {meter.family === 'rh6' ? 'noires pointées' : 'noires'}, lentement puis plus vite. Bats la
+        pulsation du pied ou de la main : chaque cellule dure un temps
+        {meter.family === 'rh6' && ', divisé en trois croches'}.
         {step.presentation === 'count' &&
           ' Ici, le métronome ne joue que le décompte : à toi de garder la pulsation.'}{' '}
         Rien n'est noté : passe à la suite quand tu veux.
@@ -93,9 +118,9 @@ export function RhythmDiscoveryPanel({
               </div>
             </div>
             <p className="text-sm">
-              {cell === 'q' ? 'Quatre noires' : `Noire, ${lower(name)}, noire, ${lower(name)}`} :
+              {cell === meter.pulse ? `Quatre fois : ${lower(pulse)}` : heard(cell)} :
             </p>
-            <BarPreview cells={['q', cell, 'q', cell]} />
+            <BarPreview cells={discoveryCells(step, cell)} beatsPerBar={meter.beatsPerBar} />
             <div
               role="group"
               aria-label={`Écouter : ${lower(name)}`}
@@ -119,7 +144,7 @@ export function RhythmDiscoveryPanel({
               ))}
             </div>
             {(step.contrast[cell] ?? []).map((neighbor) => {
-              const other = CELLS[neighbor as BinaryCell].name;
+              const other = CELLS[neighbor as RhythmCell].name;
               return (
                 <button
                   key={neighbor}
@@ -127,8 +152,8 @@ export function RhythmDiscoveryPanel({
                   className={secondaryButton}
                   onClick={() =>
                     play(
-                      comparisonBar(step, cell, neighbor as BinaryCell, random),
-                      `Noire, ${lower(name)}, noire, ${lower(other)}`,
+                      comparisonBar(step, cell, neighbor as RhythmCell, random),
+                      heard(cell, neighbor as RhythmCell),
                     )
                   }
                 >
@@ -144,11 +169,8 @@ export function RhythmDiscoveryPanel({
           type="button"
           className={secondaryButton}
           onClick={() => {
-            const [first, second] = cells as [BinaryCell, BinaryCell];
-            play(
-              comparisonBar(step, second, first, random),
-              `Noire, ${lower(CELLS[second].name)}, noire, ${lower(CELLS[first].name)}`,
-            );
+            const [first, second] = cells as [RhythmCell, RhythmCell];
+            play(comparisonBar(step, second, first, random), heard(second, first));
           }}
         >
           <span aria-hidden="true">▶ </span>Les comparer

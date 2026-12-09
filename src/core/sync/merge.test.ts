@@ -178,7 +178,16 @@ describe('enregistrements échangés', () => {
       ok: true,
       record: { kind: 'attempt', value: beat },
     });
-    expect(SYNC_FORMAT).toBe(2);
+    expect(SYNC_FORMAT).toBe(3);
+    // Une réponse en 6/8 reste au format 2 : une version qui ne connaît que le binaire
+    // la garde sans la poser en révision.
+    const ternary: Attempt = {
+      ...beat,
+      competenceId: 'rh6:dese:click',
+      rendition: { ...beat.rendition, meter: '6/8', cells: ['dq', 'dese'] },
+      answer: { type: 'choice', value: 'dese' },
+    };
+    expect(envelope({ kind: 'attempt', value: ternary }).v).toBe(2);
   });
 
   it('met le réglage de syllabes et un parcours de rythme actif au format 2', () => {
@@ -187,6 +196,8 @@ describe('enregistrements échangés', () => {
     expect(change('rhythmSyllables', 'none')).toBe(2);
     expect(change('activeTracks', ['intervals', 'rhythm'])).toBe(2);
     expect(change('activeTracks', ['intervals', 'triads'])).toBe(1);
+    // Le ternaire, inconnu des versions au format 2 : toute la liste passe au format 3.
+    expect(change('activeTracks', ['rhythm', 'rhythm6'])).toBe(3);
     expect(change('tempo', 'slow')).toBe(1);
   });
 });

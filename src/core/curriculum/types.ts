@@ -3,7 +3,7 @@ import type { Presentation } from '../exercise/rendition';
 
 /** Parcours disponibles (§7.2). */
 export type TrackId =
-  'intervals' | 'triads' | 'sevenths' | 'inversions' | 'scales' | 'modes' | 'rhythm';
+  'intervals' | 'triads' | 'sevenths' | 'inversions' | 'scales' | 'modes' | 'rhythm' | 'rhythm6';
 
 /** Phases d'une étape (§7.3). */
 export type StepPhase = 'discover' | 'contrast' | 'train' | 'test';

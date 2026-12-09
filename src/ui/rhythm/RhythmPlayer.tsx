@@ -1,7 +1,8 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { NoteEvent } from '../../core/exercise/rendition';
 import { barEvents, type BarMetrics, type BarResult, type RhythmBar } from '../../core/rhythm/bar';
-import { CELLS, type BinaryCell } from '../../core/rhythm/cells';
+import { CELLS, type RhythmCell } from '../../core/rhythm/cells';
+import { METERS } from '../../core/rhythm/meter';
 import { audioEngine } from '../audio';
 import { answerIndexForCode, keyHint } from '../question/keys';
 import { useSettings } from '../settings/settingsContext';
@@ -18,7 +19,7 @@ export interface RhythmPlayerProps {
   bar: RhythmBar;
   /** Résultat une fois la mesure validée ; null tant qu'on l'écrit. */
   result: BarResult | null;
-  onAnswer: (answers: BinaryCell[], metrics: BarMetrics) => void;
+  onAnswer: (answers: RhythmCell[], metrics: BarMetrics) => void;
   onNext: () => void;
   /** Annonce pour les lecteurs d'écran : « Mesure 3 sur 10 ». */
   announcement: string;
@@ -29,13 +30,13 @@ export interface RhythmPlayerProps {
 }
 
 interface Draft {
-  answers: (BinaryCell | null)[];
+  answers: (RhythmCell | null)[];
   /** Case en cours : la prochaine cellule choisie la remplit. */
   cursor: number;
 }
 
 /** Après avoir rempli une case : la prochaine case vide, de préférence plus loin. */
-function nextCursor(answers: readonly (BinaryCell | null)[], from: number): number {
+function nextCursor(answers: readonly (RhythmCell | null)[], from: number): number {
   const after = answers.findIndex((answer, i) => i > from && answer === null);
   if (after >= 0) return after;
   const before = answers.findIndex((answer) => answer === null);
@@ -81,7 +82,7 @@ export function RhythmPlayer({
   }
 
   /** Une mesure jouée comme la question : même note, même présentation, décompte compris. */
-  function eventsOf(cells: readonly BinaryCell[], bpm = bar.bpm) {
+  function eventsOf(cells: readonly RhythmCell[], bpm = bar.bpm) {
     return barEvents({ cells, bpm, midi: bar.midi, presentation: bar.presentation }).events;
   }
 
@@ -95,7 +96,7 @@ export function RhythmPlayer({
     if (asking) helpUsed.current = true;
   }
 
-  function choose(cell: BinaryCell) {
+  function choose(cell: RhythmCell) {
     if (!asking) return;
     setDraft(({ answers, cursor }) => {
       const filled = answers.map((answer, i) => (i === cursor ? cell : answer));
@@ -126,7 +127,7 @@ export function RhythmPlayer({
   function validate() {
     if (!asking || !complete) return;
     const end = firstPlaybackEnd.current;
-    onAnswer(draft.answers as BinaryCell[], {
+    onAnswer(draft.answers as RhythmCell[], {
       // Valider avant la fin du son compte pour un temps nul.
       responseTimeMs: end === null ? 0 : Math.max(0, performance.now() - end),
       replays: replays.current,
@@ -216,7 +217,9 @@ export function RhythmPlayer({
 
   return (
     <>
-      <p className="text-lg font-semibold tabular-nums">4/4 · noire = {bar.bpm}</p>
+      <p className="text-lg font-semibold tabular-nums">
+        {bar.meter} · {METERS[bar.family].beatName} = {bar.bpm}
+      </p>
       <div className="grid grid-cols-[3fr_2fr] gap-2">
         <button
           ref={replayButton}
@@ -243,7 +246,7 @@ export function RhythmPlayer({
 
       {asking ? (
         <>
-          <div role="group" aria-label="Ta mesure" className="grid grid-cols-4 gap-1.5">
+          <div role="group" aria-label="Ta mesure" className={`grid ${beatColumns(bar)} gap-1.5`}>
             {draft.answers.map((cell, beat) => {
               const current = beat === draft.cursor;
               return (
@@ -347,12 +350,14 @@ export function RhythmPlayer({
           <BarRow
             title={perfect ? 'La mesure' : 'Bonne réponse'}
             cells={bar.cells}
+            columns={beatColumns(bar)}
             showSyllables={showSyllables}
           />
           {!perfect && (
             <BarRow
               title="Ta réponse"
               cells={result.answers}
+              columns={beatColumns(bar)}
               correct={result.correct}
               showSyllables={showSyllables}
             />
@@ -385,22 +390,29 @@ export function RhythmPlayer({
   );
 }
 
+/** Une case par temps : 4 colonnes en 4/4, 2 en 6/8. */
+function beatColumns(bar: RhythmBar): string {
+  return bar.cells.length === 2 ? 'grid-cols-2' : 'grid-cols-4';
+}
+
 /** Une mesure écrite, temps par temps, avec ses syllabes et, pour une réponse, le verdict. */
 function BarRow({
   title,
   cells,
+  columns,
   correct,
   showSyllables,
 }: {
   title: string;
-  cells: readonly BinaryCell[];
+  cells: readonly RhythmCell[];
+  columns: string;
   correct?: readonly boolean[];
   showSyllables: boolean;
 }) {
   return (
     <div className="flex flex-col gap-1">
       <h3 className="text-sm font-semibold">{title}</h3>
-      <ol className="grid grid-cols-4 gap-1.5">
+      <ol className={`grid ${columns} gap-1.5`}>
         {cells.map((cell, beat) => {
           const verdict = correct?.[beat];
           return (

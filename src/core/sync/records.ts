@@ -12,16 +12,19 @@ import type { Attempt, ProgressEvent, SessionRecord, Settings } from '../journal
 /**
  * Version du format des enregistrements, à incrémenter s'il change de façon
  * incompatible. 2 : rythme (§12.8), avec ses réponses (une par temps d'une mesure),
- * son réglage de syllabes et son parcours.
+ * son réglage de syllabes et son parcours. 3 : parcours Rythme ternaire.
  */
-export const SYNC_FORMAT = 2;
+export const SYNC_FORMAT = 3;
 
 /**
  * Format de chaque enregistrement : le plus ancien qui le décrit. Ce qui concerne
- * le rythme passe au format 2, qu'une version antérieure de l'appli met de côté sans
- * le perdre, puis relit une fois à jour ; tout le reste garde le format 1 et reste
- * lisible partout. Une version antérieure ignorerait sinon le réglage de syllabes,
- * et toute la liste des parcours actifs dès qu'elle contient le rythme.
+ * le rythme passe au format 2 (3 pour une liste de parcours actifs qui contient le
+ * ternaire), qu'une version antérieure de l'appli met de côté sans le perdre, puis
+ * relit une fois à jour ; tout le reste garde le format 1 et reste lisible partout.
+ * Une version antérieure ignorerait sinon le réglage de syllabes, et toute la liste
+ * des parcours actifs dès qu'elle contient un parcours qu'elle ne connaît pas. Les
+ * réponses en 6/8 restent au format 2 : une version qui ne connaît que le binaire les
+ * garde, sans les poser en révision.
  */
 export function recordFormat(record: SyncRecord): number {
   switch (record.kind) {
@@ -29,9 +32,9 @@ export function recordFormat(record: SyncRecord): number {
       return record.value.beat !== undefined ? 2 : 1;
     case 'setting': {
       const { field, value } = record.value;
-      const rhythmTrack =
-        field === 'activeTracks' && Array.isArray(value) && value.includes('rhythm');
-      return field === 'rhythmSyllables' || rhythmTrack ? 2 : 1;
+      const tracks: unknown[] = field === 'activeTracks' && Array.isArray(value) ? value : [];
+      if (tracks.includes('rhythm6')) return 3;
+      return field === 'rhythmSyllables' || tracks.includes('rhythm') ? 2 : 1;
     }
     default:
       return 1;

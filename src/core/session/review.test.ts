@@ -7,6 +7,7 @@ import { longestRun } from './plan';
 import {
   blockQuestion,
   distractorCount,
+  isRhythmBlock,
   planDuel,
   planReview,
   practicableReviews,
@@ -25,14 +26,25 @@ function reviewsOf(ids: string[], grade: 2 | 3 = 3): Map<string, ReviewState> {
 const asc = ['M3', 'P5', 'P8', 'P4', 'm3'].map((item) => `int:${item}:asc`);
 
 function asQuestion(block: SessionBlock | undefined): QuestionBlock {
-  if (!block || block.family === 'rhy') throw new Error('Bloc de questions attendu');
+  if (!block || isRhythmBlock(block)) throw new Error('Bloc de questions attendu');
   return block;
 }
 
 describe('practicableReviews', () => {
   it('garde les questions et les cellules, pas les compétences inconnues', () => {
-    const reviews = reviewsOf([...asc, 'rhy:ee:click', 'rh6:qe:count', 'rhy:xx:click']);
-    expect([...practicableReviews(reviews).keys()]).toEqual([...asc, 'rhy:ee:click']);
+    const reviews = reviewsOf([
+      ...asc,
+      'rhy:ee:click',
+      'rh6:qe:count',
+      'rhy:xx:click',
+      'rh6:ee:click',
+      'rh9:qe:click',
+    ]);
+    expect([...practicableReviews(reviews).keys()]).toEqual([
+      ...asc,
+      'rhy:ee:click',
+      'rh6:qe:count',
+    ]);
   });
 });
 
@@ -254,5 +266,44 @@ describe('révisions et duels de cellules rythmiques (§12.7)', () => {
     expect(silent.choices).toEqual(['q', 'r', 't']);
     expect(silent.focus).toEqual(['r', 't']);
     for (const bar of silent.bars) expect(canArrangeBar(bar)).toBe(true);
+  });
+
+  it('révise le 6/8 à part, en mesures de deux temps', () => {
+    const ternary = ['dq', 'eee', 'qe', 'eq'].map((cell) => `rh6:${cell}:click`);
+    const reviews = reviewsOf([...click, ...ternary]);
+    for (const id of ['rhy:q:click', 'rhy:ee:click', 'rhy:r:click', 'rh6:dq:click']) {
+      reviews.set(id, applyReview(reviews.get(id)!, T0 + 2 * DAY, 3));
+    }
+    const plan = planReview(reviews, T0 + 3 * DAY, createRandom(9));
+    expect(plan.blocks.map((b) => b.context)).toEqual(['rhy:click', 'rh6:click']);
+    const block = plan.blocks[1]!;
+    if (!isRhythmBlock(block)) throw new Error('Bloc de rythme attendu');
+    expect(block).toMatchObject({
+      family: 'rh6',
+      choices: ['dq', 'eee', 'qe', 'eq'],
+      focus: ['eee', 'qe', 'eq'],
+    });
+    expect(block.bars.every((bar) => bar.length === 2)).toBe(true);
+    for (const bar of block.bars) expect(canArrangeBar(bar)).toBe(true);
+  });
+
+  it('fait des duels de 6/8 avec la noire pointée quand il le faut', () => {
+    const duel = planDuel(
+      { context: 'rh6:count', pair: ['dt', 'dr'], reason: 'confusion', errors: 3 },
+      createRandom(10),
+    );
+    if (!isRhythmBlock(duel)) throw new Error('Duel de rythme attendu');
+    expect(duel).toMatchObject({ family: 'rh6', choices: ['dq', 'dr', 'dt'], focus: ['dr', 'dt'] });
+    expect(duel.bars).toHaveLength(8);
+    expect(duel.bars.flat().filter((cell) => cell === 'dq')).toHaveLength(8);
+    for (const bar of duel.bars) expect(canArrangeBar(bar)).toBe(true);
+
+    const plain = planDuel(
+      { context: 'rh6:click', pair: ['qe', 'eq'], reason: 'confusion', errors: 3 },
+      createRandom(11),
+    );
+    if (!isRhythmBlock(plain)) throw new Error('Duel de rythme attendu');
+    expect(plain.choices).toEqual(['qe', 'eq']);
+    expect(plain.bars).toHaveLength(6);
   });
 });

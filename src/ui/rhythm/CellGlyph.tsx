@@ -1,9 +1,9 @@
-import type { BinaryCell } from '../../core/rhythm/cells';
+import type { RhythmCell } from '../../core/rhythm/cells';
 import { GLYPHS, UNITS_PER_SPACE } from './glyphs';
 import { cellLayout, LAYOUT_HEIGHT, LAYOUT_TOP, type Shape } from './layout';
 
 interface CellGlyphProps {
-  cell: BinaryCell;
+  cell: RhythmCell;
   /** Nom lu par les lecteurs d'écran ; sans lui, le dessin est décoratif. */
   label?: string;
   /** Taille d'un interligne, en em : le dessin suit la taille du texte. */

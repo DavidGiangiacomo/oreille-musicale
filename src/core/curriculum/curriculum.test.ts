@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BINARY_CELLS } from '../rhythm/cells';
+import { BINARY_CELLS, TERNARY_CELLS } from '../rhythm/cells';
 import { INTERVAL_CODES } from '../theory';
 import {
   buildSteps,
@@ -205,9 +205,9 @@ describe('parcours Gammes et Modes', () => {
 describe('parcours Rythme binaire', () => {
   const rhythm = stepsOfTrack('rhythm');
 
-  it('compte 24 étapes, 125 au total (§12.7)', () => {
+  it('compte 24 étapes, 137 au total avec le ternaire (§12.7)', () => {
     expect(rhythm).toHaveLength(24);
-    expect(STEPS).toHaveLength(125);
+    expect(STEPS).toHaveLength(137);
     expect(rhythm.map((step) => step.id).slice(0, 3)).toEqual([
       'rhy.click.01',
       'rhy.click.02',
@@ -232,6 +232,29 @@ describe('parcours Rythme binaire', () => {
     expect(getStep('rhy.count.05')?.requires).toEqual(['rhy.count.04', 'rhy.click.05']);
     expect(contrastItems(getStep('rhy.click.10')!)).toEqual(['ee', 'ssss']);
     expect(contrastItems(getStep('rhy.click.11')!)).toEqual(['r']);
+  });
+});
+
+describe('parcours Rythme ternaire', () => {
+  const ternary = stepsOfTrack('rhythm6');
+
+  it('compte 12 étapes : 2 lignes × 6 colonnes', () => {
+    expect(ternary).toHaveLength(12);
+    expect(ternary[0]?.id).toBe('rh6.click.01');
+    expect(ternary.at(-1)?.id).toBe('rh6.count.06');
+  });
+
+  it('ajoute les cellules du 6/8 dans l’ordre du §12.2', () => {
+    const added = ternary.filter((step) => step.row === 0).flatMap((step) => step.newItems);
+    expect(added).toEqual([...TERNARY_CELLS]);
+    expect(getStep('rh6.click.03')?.answers).toEqual(['dq', 'eee', 'qe', 'eq']);
+    for (const step of ternary) expect(step.family).toBe('rh6');
+    expect(contrastItems(getStep('rh6.click.06')!)).toEqual(['dr']);
+  });
+
+  it('s’ouvre quand le binaire a fait entendre les doubles croches', () => {
+    expect(getStep('rh6.click.01')?.requires).toEqual(['rhy.click.03']);
+    expect(getStep('rh6.count.01')?.requires).toEqual(['rh6.click.01']);
   });
 });
 

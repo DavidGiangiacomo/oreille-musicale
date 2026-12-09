@@ -3,7 +3,7 @@ import type { Attempt } from '../journal';
 import { contextOf, isLapsed, type ReviewState } from '../srs';
 import { FAMILIES, parseCompetence } from '../exercise/families';
 import type { FamilyId } from '../exercise/question';
-import { BINARY_CELLS } from '../rhythm/cells';
+import { isRhythmFamily, METERS } from '../rhythm/meter';
 import { DAY } from '../srs/time';
 
 export const CONFUSION = {
@@ -32,12 +32,19 @@ function itemOf(competenceId: string): string {
 
 const familyOfContext = (context: string) => FAMILIES[context.split(':')[0] as FamilyId];
 
+/** Mesure d'un contexte de dictée rythmique (« rh6:click »), ou null pour un autre contexte. */
+function meterOfContext(context: string) {
+  const [family = ''] = context.split(':');
+  return isRhythmFamily(family) ? METERS[family] : null;
+}
+
 /** Contexte de dictée rythmique : on y répond temps par temps, par la cellule jouée (§12.7). */
-const isRhythmContext = (context: string) => context.startsWith('rhy:');
+const isRhythmContext = (context: string) => meterOfContext(context) !== null;
 
 /** Ordre des réponses d'un contexte : celui des boutons, ou du parcours pour les cellules. */
 export function answerOrderOf(context: string): readonly string[] {
-  if (isRhythmContext(context)) return BINARY_CELLS;
+  const meter = meterOfContext(context);
+  if (meter) return meter.cells;
   return familyOfContext(context)?.answerOrder ?? [];
 }
 
@@ -50,9 +57,8 @@ const duelable = (context: string) => {
 
 /** Écart entre deux réponses d'un contexte, pour choisir le partenaire d'un duel ciblé. */
 function distanceIn(context: string, a: string, b: string): number {
-  if (isRhythmContext(context)) {
-    return Math.abs(BINARY_CELLS.indexOf(a as never) - BINARY_CELLS.indexOf(b as never));
-  }
+  const meter = meterOfContext(context);
+  if (meter) return Math.abs(meter.cells.indexOf(a as never) - meter.cells.indexOf(b as never));
   return familyOfContext(context)?.distance(a, b) ?? Infinity;
 }
 
@@ -149,11 +155,12 @@ function orderedPair(context: string, a: string, b: string): [string, string] {
 
 /**
  * Paire d'un duel d'après les réponses proposées : les deux seules, ou, en rythme,
- * les deux autres que la noire ajoutée pour rendre les mesures jouables.
+ * les deux autres que la noire (la noire pointée en 6/8) ajoutée pour rendre les
+ * mesures jouables.
  */
 function duelPairOf(context: string, choices: readonly string[]): [string, string] | null {
-  const pair =
-    isRhythmContext(context) && choices.length === 3 ? choices.filter((c) => c !== 'q') : choices;
+  const pulse = meterOfContext(context)?.pulse;
+  const pair = pulse && choices.length === 3 ? choices.filter((c) => c !== pulse) : choices;
   return pair.length === 2 ? orderedPair(context, pair[0] as string, pair[1] as string) : null;
 }
 

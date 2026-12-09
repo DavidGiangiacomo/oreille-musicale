@@ -1,5 +1,6 @@
 // Question générique (docs/DESIGN.md §6.5) : ce que le cœur produit pour chaque
 // famille d'éléments, et que l'interface joue et évalue sans les connaître.
+import type { RhythmFamily } from '../rhythm/meter';
 import type { NoteName } from '../theory';
 import type { NoteEvent, Presentation, Tempo } from './rendition';
 
@@ -12,7 +13,7 @@ export const FAMILY_IDS: readonly FamilyId[] = ['int', 'chd', 'inv', 'scl', 'mod
  * Famille des éléments d'un parcours : une famille de questions, ou le rythme
  * (§12), dont chaque question est une mesure jugée temps par temps.
  */
-export type TrackFamily = FamilyId | 'rhy';
+export type TrackFamily = FamilyId | RhythmFamily;
 
 /** Notes orthographiées, hauteurs MIDI et événements à jouer. */
 export interface Sound {

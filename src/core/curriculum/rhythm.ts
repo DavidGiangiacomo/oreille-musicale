@@ -1,5 +1,10 @@
 import type { TrackDef } from './types';
 
+const RHYTHM_ROWS: TrackDef['rows'] = [
+  { presentation: 'click', label: 'Avec métronome', title: 'Rythme avec métronome' },
+  { presentation: 'count', label: 'Décompte seul', title: 'Rythme au décompte seul' },
+];
+
 /**
  * Parcours Rythme binaire (docs/DESIGN.md §12.2 et §12.7) : chaque colonne ajoute
  * une cellule d'un temps, comparée d'abord à sa voisine. Ouvert dès le départ (il
@@ -10,10 +15,7 @@ export const RHYTHM_TRACK: TrackDef = {
   family: 'rhy',
   prefix: 'rhy',
   name: 'Rythme binaire',
-  rows: [
-    { presentation: 'click', label: 'Avec métronome', title: 'Rythme avec métronome' },
-    { presentation: 'count', label: 'Décompte seul', title: 'Rythme au décompte seul' },
-  ],
+  rows: RHYTHM_ROWS,
   columns: [
     { add: ['q', 'ee'] },
     { add: ['r'], contrast: { r: ['q'] } },
@@ -30,4 +32,27 @@ export const RHYTHM_TRACK: TrackDef = {
   ],
   // Note des mesures (§12.4) : une seule, tirée dans ce registre.
   range: ['C4', 'C5'],
+};
+
+/**
+ * Parcours Rythme ternaire (§12.2 et §12.7) : le 6/8, dont le temps est une noire
+ * pointée divisée en trois croches. Il s'ouvre quand le binaire a fait entendre les
+ * doubles croches (colonne 3, avec métronome).
+ */
+export const RHYTHM_TERNARY_TRACK: TrackDef = {
+  id: 'rhythm6',
+  family: 'rh6',
+  prefix: 'rh6',
+  name: 'Rythme ternaire',
+  rows: RHYTHM_ROWS,
+  columns: [
+    { add: ['dq', 'eee'] },
+    { add: ['qe'], contrast: { qe: ['eee'] } },
+    { add: ['eq'], contrast: { eq: ['qe'] } },
+    { add: ['dr'], contrast: { dr: ['dq'] } },
+    { add: ['dese'], contrast: { dese: ['eee'] } },
+    { add: ['dt'], contrast: { dt: ['dr'] } },
+  ],
+  range: ['C4', 'C5'],
+  unlockedBy: ['rhy.click.03'],
 };

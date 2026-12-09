@@ -2,7 +2,7 @@
 // ligatures, crochets, points, silences et liaisons, placés à partir des figures
 // calculées par le cœur. Les mesures sont en interlignes, ordonnées vers le bas ; la
 // ligne de la portée (rythmique, à une ligne) est à y = 0.
-import { POSITIONS_PER_BEAT, type BinaryCell } from '../../core/rhythm/cells';
+import { isTernaryCell, POSITIONS_PER_BEAT, type RhythmCell } from '../../core/rhythm/cells';
 import { figuresOf, type Figure } from '../../core/rhythm/notation';
 import { GLYPHS, UNITS_PER_SPACE } from './glyphs';
 
@@ -25,8 +25,12 @@ export interface CellLayout {
 export const LAYOUT_TOP = -5.8;
 export const LAYOUT_HEIGHT = 7.5;
 
-/** Largeur d'un temps entier : les figures sont espacées selon leur place dans le temps. */
+/**
+ * Largeur d'un temps entier : les figures sont espacées selon leur place dans le temps.
+ * Le temps du 6/8, divisé en trois croches, est un peu plus large.
+ */
 const BEAT_WIDTH = 7;
+const TERNARY_BEAT_WIDTH = 8.5;
 const PAD = 0.4;
 /** Place laissée à gauche pour la liaison qui vient du temps précédent. */
 const TIE_IN = 1.8;
@@ -38,6 +42,11 @@ const BEAM_THICKNESS = 0.5;
 const BEAM_SPACING = 0.25;
 const STUB = 1;
 const DOT_GAP = 0.3;
+/**
+ * Écart minimal entre deux figures : en 6/8, une double croche ne dure que 2 positions
+ * sur 12, et sa tête toucherait sinon la suivante.
+ */
+const MIN_ADVANCE = 1.6;
 
 function glyphWidth(glyph: GlyphName): number {
   return GLYPHS[glyph].bounds[2] / UNITS_PER_SPACE;
@@ -48,7 +57,7 @@ const NOTEHEAD_WIDTH = glyphWidth('noteheadBlack');
 const REST_GLYPHS: Record<Figure['value'], GlyphName> = {
   quarter: 'restQuarter',
   eighth: 'rest8th',
-  sixteenth: 'rest8th', // aucune cellule binaire ne contient de demi-soupir de double
+  sixteenth: 'rest8th', // aucune cellule ne contient de quart de soupir
 };
 
 function shapeRight(shape: Shape): number {
@@ -62,18 +71,40 @@ function shapeRight(shape: Shape): number {
   }
 }
 
-export function cellLayout(cell: BinaryCell): CellLayout {
+export function cellLayout(cell: RhythmCell): CellLayout {
   const figures = figuresOf(cell);
   const tiedIn = figures[0]?.tied === true;
   const left = tiedIn ? TIE_IN : PAD;
-  const xOf = (figure: Figure) => left + (figure.start / POSITIONS_PER_BEAT) * BEAT_WIDTH;
+  const beatWidth = isTernaryCell(cell) ? TERNARY_BEAT_WIDTH : BEAT_WIDTH;
+  // Espacement selon la place dans le temps, sans jamais coller deux figures.
+  const positions = new Map<Figure, number>();
+  let previousX = -Infinity;
+  for (const figure of figures) {
+    const x = Math.max(
+      left + (figure.start / POSITIONS_PER_BEAT) * beatWidth,
+      previousX + MIN_ADVANCE,
+    );
+    positions.set(figure, x);
+    previousX = x;
+  }
+  const xOf = (figure: Figure) => positions.get(figure) as number;
   const shapes: Shape[] = [];
 
   const notes = figures.filter((figure) => figure.kind === 'note');
   for (const figure of figures) {
     const x = xOf(figure);
     if (figure.kind === 'rest') {
-      shapes.push({ type: 'glyph', glyph: REST_GLYPHS[figure.value], x, y: 0 });
+      const glyph = REST_GLYPHS[figure.value];
+      shapes.push({ type: 'glyph', glyph, x, y: 0 });
+      // Soupir pointé (6/8) : le point suit le silence, à mi-hauteur de son interligne.
+      if (figure.dotted) {
+        shapes.push({
+          type: 'glyph',
+          glyph: 'augmentationDot',
+          x: x + glyphWidth(glyph) + DOT_GAP,
+          y: -0.5,
+        });
+      }
       continue;
     }
     shapes.push({ type: 'glyph', glyph: 'noteheadBlack', x, y: 0 });

@@ -1,10 +1,11 @@
 import { answersFor, FAMILIES } from '../exercise/families';
 import type { TrackFamily } from '../exercise/question';
 import { sortCells } from '../rhythm/cells';
+import { isRhythmFamily } from '../rhythm/meter';
 import { midiOf } from '../theory';
 import { INVERSIONS_TRACK, SEVENTHS_TRACK, TRIADS_TRACK } from './chords';
 import { INTERVALS_TRACK } from './intervals';
-import { RHYTHM_TRACK } from './rhythm';
+import { RHYTHM_TERNARY_TRACK, RHYTHM_TRACK } from './rhythm';
 import { MODES_TRACK, SCALES_TRACK } from './scales';
 import type { QuestionStep, StepDef, TrackDef, TrackId } from './types';
 
@@ -20,16 +21,16 @@ export type {
 export { INTERVALS_TRACK } from './intervals';
 export { INVERSIONS_TRACK, SEVENTHS_TRACK, TRIADS_TRACK } from './chords';
 export { MODES_TRACK, SCALES_TRACK } from './scales';
-export { RHYTHM_TRACK } from './rhythm';
+export { RHYTHM_TERNARY_TRACK, RHYTHM_TRACK } from './rhythm';
 export { INTERVAL_LANDMARKS, landmarkKey, landmarksFor, type LandmarkDirection } from './landmarks';
 
 /**
  * Version du curriculum, enregistrée avec chaque séance. À incrémenter dès qu'une
  * étape change (réponses, ordre, seuils) : le journal garde ainsi le contexte.
  * 2 : parcours Triades, Septièmes et Renversements. 3 : Gammes et Modes.
- * 4 : Rythme binaire.
+ * 4 : Rythme binaire. 5 : Rythme ternaire.
  */
-export const CURRICULUM_VERSION = '4';
+export const CURRICULUM_VERSION = '5';
 
 /** Seuils de validation d'une étape (§7.3). */
 export const VALIDATION = { minAccuracy: 0.9, minNewItemAccuracy: 0.75 } as const;
@@ -42,6 +43,7 @@ export const TRACKS: readonly TrackDef[] = [
   SCALES_TRACK,
   MODES_TRACK,
   RHYTHM_TRACK,
+  RHYTHM_TERNARY_TRACK,
 ];
 
 export function stepId(track: TrackDef, row: number, column: number): string {
@@ -62,12 +64,12 @@ function exists(track: TrackDef, row: number, column: number): boolean {
 
 /** Réponses proposées pour des éléments d'un parcours, dans l'ordre des boutons. */
 export function trackAnswers(family: TrackFamily, items: readonly string[]): string[] {
-  return family === 'rhy' ? sortCells(items) : answersFor(family, items);
+  return isRhythmFamily(family) ? sortCells(items) : answersFor(family, items);
 }
 
 /** Éléments dans l'ordre des réponses (puis dans leur ordre d'origine). */
 function sortItems(track: TrackDef, items: readonly string[]): string[] {
-  if (track.family === 'rhy') return sortCells(items);
+  if (isRhythmFamily(track.family)) return sortCells(items);
   const family = FAMILIES[track.family];
   const rank = (item: string) => family.answerOrder.indexOf(family.answerOf(item));
   return [...new Set(items)].sort((a, b) => rank(a) - rank(b));
@@ -118,7 +120,7 @@ const STEPS_BY_ID = new Map(STEPS.map((step) => [step.id, step]));
 
 /** Étape à questions isolées (sinon, une étape de rythme : une mesure par question). */
 export function isQuestionStep(step: StepDef): step is QuestionStep {
-  return step.family !== 'rhy';
+  return !isRhythmFamily(step.family);
 }
 
 export function getStep(id: string): StepDef | undefined {

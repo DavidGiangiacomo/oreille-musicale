@@ -98,7 +98,8 @@ describe('positionnement en rythme (§12.7)', () => {
       fc.property(fc.integer(), (seed) => {
         for (const tier of tiers) {
           const bars = rhythmTierPlan(tier, createRandom(seed));
-          expect(bars).toHaveLength(RHYTHM_PLACEMENT.bars);
+          expect(bars.flat()).toHaveLength(RHYTHM_PLACEMENT.beats);
+          expect(bars).toHaveLength(3);
           const beats = bars.flat();
           for (const cell of beats) expect(tier.step.items).toContain(cell);
           const focus = beats.filter((cell) => tier.focus.includes(cell)).length;
@@ -110,5 +111,30 @@ describe('positionnement en rythme (§12.7)', () => {
     );
     expect(rhythmTierPassed(10)).toBe(true);
     expect(rhythmTierPassed(9)).toBe(false);
+  });
+
+  it('en 6/8 : colonnes 1, 4 et 6, une fois le binaire ouvert, en mesures de deux temps', () => {
+    const track = getTrack('rhythm6');
+    expect(placementTiers(track, STEPS, none)).toEqual([]);
+    const tiers = placementTiers(track, STEPS, (id) => id === 'rhy.click.03');
+    expect(tiers.map((t) => t.step.id)).toEqual([
+      'rh6.click.01',
+      'rh6.click.04',
+      'rh6.click.06',
+      'rh6.count.01',
+      'rh6.count.04',
+      'rh6.count.06',
+    ]);
+    fc.assert(
+      fc.property(fc.integer(), (seed) => {
+        for (const tier of tiers) {
+          const bars = rhythmTierPlan(tier, createRandom(seed));
+          expect(bars).toHaveLength(6);
+          expect(bars.flat()).toHaveLength(RHYTHM_PLACEMENT.beats);
+          for (const bar of bars) expect(canArrangeBar(bar)).toBe(true);
+        }
+      }),
+      { numRuns: 20 },
+    );
   });
 });

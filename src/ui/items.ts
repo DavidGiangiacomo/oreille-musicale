@@ -4,7 +4,8 @@ import type { FamilyId, TrackFamily } from '../core/exercise/question';
 import type { Presentation, RhythmPresentation } from '../core/exercise/rendition';
 import { parseCompetence } from '../core/exercise/families';
 import { parseRhythmCompetence } from '../core/rhythm/bar';
-import { CELLS, type BinaryCell } from '../core/rhythm/cells';
+import { CELLS, type RhythmCell } from '../core/rhythm/cells';
+import { isRhythmFamily } from '../core/rhythm/meter';
 import {
   CHORDS,
   INTERVALS,
@@ -83,8 +84,8 @@ function inversionIndex(answer: string): number {
 
 /** Libellé d'une réponse, sur son bouton. */
 export function answerLabel(family: TrackFamily, answer: string): AnswerLabel {
-  if (family === 'rhy') {
-    const { short, name } = CELLS[answer as BinaryCell];
+  if (isRhythmFamily(family)) {
+    const { short, name } = CELLS[answer as RhythmCell];
     return { short, name };
   }
   if (family === 'int') {
@@ -157,7 +158,7 @@ export function itemShort(family: TrackFamily, item: string): string {
 
 /** Nom d'un élément : « Tierce majeure (3M) », « Accord parfait mineur (m) ». */
 export function itemLabel(family: TrackFamily, item: string): string {
-  if (family === 'rhy') return CELLS[item as BinaryCell].name;
+  if (isRhythmFamily(family)) return CELLS[item as RhythmCell].name;
   if (family === 'int') return `${intervalName(item as IntervalCode)} (${itemShort('int', item)})`;
   if (family === 'chd') return `${chordName(item as ChordQuality)} (${itemShort('chd', item)})`;
   if (family === 'scl') return scaleOrModeName('scl', item);
@@ -183,8 +184,8 @@ export function itemDescription(
   item: string,
   presentation: Presentation,
 ): string {
-  if (family === 'rhy') {
-    return `${CELLS[item as BinaryCell].name} (${rhythmPresentationLabel(presentation as RhythmPresentation)})`;
+  if (isRhythmFamily(family)) {
+    return `${CELLS[item as RhythmCell].name} (${rhythmPresentationLabel(presentation as RhythmPresentation)})`;
   }
   if (family === 'int') return describeInterval(item as IntervalCode, presentation as 'asc');
   if (family === 'chd') {
@@ -201,12 +202,12 @@ export function competenceDescription(id: string): string {
   const parsed = parseCompetence(id);
   if (parsed) return itemDescription(parsed.family, parsed.item, parsed.presentation);
   const rhythm = parseRhythmCompetence(id);
-  return rhythm ? itemDescription('rhy', rhythm.cell, rhythm.presentation) : id;
+  return rhythm ? itemDescription(rhythm.family, rhythm.cell, rhythm.presentation) : id;
 }
 
 /** Titre d'un contexte de réponse : « Intervalles ascendants », « Accords plaqués ». */
 export function contextTitle(family: TrackFamily, presentation: Presentation): string {
-  if (family === 'rhy') return rhythmTitle(presentation as RhythmPresentation);
+  if (isRhythmFamily(family)) return rhythmTitle(presentation as RhythmPresentation, family);
   if (family === 'int') return presentationTitle(presentation as 'asc');
   if (family === 'inv') return 'Renversements';
   const titles: Readonly<Record<string, string>> = {
@@ -249,7 +250,7 @@ export function answersList(family: TrackFamily, answers: readonly string[]): st
 
 /** Nom d'un élément, sans abréviation : « Tierce majeure », « Accord parfait mineur ». */
 export function itemName(family: TrackFamily, item: string): string {
-  if (family === 'rhy') return CELLS[item as BinaryCell].name;
+  if (isRhythmFamily(family)) return CELLS[item as RhythmCell].name;
   if (family === 'int') return intervalName(item as IntervalCode);
   if (family === 'chd') return chordName(item as ChordQuality);
   if (family === 'scl' || family === 'mod') return scaleOrModeName(family, item);

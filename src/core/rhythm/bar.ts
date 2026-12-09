@@ -11,25 +11,22 @@ import { midiOf, type NoteName } from '../theory';
 import {
   attackPositions,
   endsSounding,
-  isBinaryCell,
+  isRhythmCell,
   POSITIONS_PER_BEAT,
   slotsOf,
   sortCells,
   startsHeld,
   startsWithAttack,
-  type BinaryCell,
+  type RhythmCell,
 } from './cells';
-
-export const BEATS_PER_BAR = 4;
-
-export type Meter = '4/4';
-
-/** Tempo à la noire, tiré à chaque question dans la plage du réglage de tempo. */
-export const BPM_RANGES: Readonly<Record<Tempo, readonly [number, number]>> = {
-  slow: [54, 66],
-  normal: [66, 88],
-  fast: [88, 112],
-};
+import {
+  isRhythmFamily,
+  meterOfCell,
+  meterOfCells,
+  METERS,
+  type RhythmFamily,
+  type TimeSignature,
+} from './meter';
 
 /** Le rythme se joue sur une seule note, une touche blanche de C4 à C5. */
 export const RHYTHM_NOTES: readonly NoteName[] = ['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5'];
@@ -50,19 +47,21 @@ export const CLICK = {
 } as const;
 
 export interface RhythmBar {
-  family: 'rhy';
+  family: RhythmFamily;
   presentation: RhythmPresentation;
-  meter: Meter;
-  /** Tempo à la noire. */
+  meter: TimeSignature;
+  /** Nombre de mesures (une par question ; deux pour les exemples de découverte en 6/8). */
+  bars: number;
+  /** Tempo au temps : à la noire en 4/4, à la noire pointée en 6/8. */
   bpm: number;
   /** Réglage de tempo dont la plage a donné `bpm`. */
   tempo: Tempo;
   /** Une cellule par temps. */
-  cells: BinaryCell[];
-  /** Compétence de chaque temps : « rhy:des:click ». */
+  cells: RhythmCell[];
+  /** Compétence de chaque temps : « rhy:des:click », « rh6:dese:count ». */
   competenceIds: string[];
   /** Réponses proposées, dans l'ordre du parcours. */
-  choices: BinaryCell[];
+  choices: RhythmCell[];
   note: NoteName;
   midi: number;
   /** Décompte d'une mesure, puis la mesure (avec un clic par temps si métronome). */
@@ -71,20 +70,27 @@ export interface RhythmBar {
   barStart: number;
 }
 
-export function rhythmCompetenceId(cell: BinaryCell, presentation: RhythmPresentation): string {
-  return `rhy:${cell}:${presentation}`;
+export function rhythmCompetenceId(cell: RhythmCell, presentation: RhythmPresentation): string {
+  return `${meterOfCell(cell).family}:${cell}:${presentation}`;
 }
 
 export const RHYTHM_PRESENTATIONS: readonly RhythmPresentation[] = ['click', 'count'];
 
-/** « rhy:des:click » → la cellule et la présentation, ou null pour une autre compétence. */
-export function parseRhythmCompetence(
-  id: string,
-): { cell: BinaryCell; presentation: RhythmPresentation } | null {
+export interface RhythmCompetence {
+  family: RhythmFamily;
+  cell: RhythmCell;
+  presentation: RhythmPresentation;
+}
+
+/** « rhy:des:click » → la mesure, la cellule et la présentation, ou null pour une autre compétence. */
+export function parseRhythmCompetence(id: string): RhythmCompetence | null {
   const [family, cell, presentation, ...rest] = id.split(':');
-  if (family !== 'rhy' || rest.length > 0 || cell === undefined || !isBinaryCell(cell)) return null;
+  if (family === undefined || !isRhythmFamily(family) || rest.length > 0) return null;
+  if (cell === undefined || !isRhythmCell(cell) || meterOfCell(cell) !== METERS[family]) {
+    return null;
+  }
   if (!RHYTHM_PRESENTATIONS.includes(presentation as RhythmPresentation)) return null;
-  return { cell, presentation: presentation as RhythmPresentation };
+  return { family, cell, presentation: presentation as RhythmPresentation };
 }
 
 /** Durée d'un temps, en secondes. */
@@ -93,21 +99,23 @@ export function beatSeconds(bpm: number): number {
 }
 
 /** Nombre de notes attaquées dans une suite de cellules. */
-export function attackCount(cells: readonly BinaryCell[]): number {
+export function attackCount(cells: readonly RhythmCell[]): number {
   return cells.reduce((sum, cell) => sum + attackPositions(cell).length, 0);
 }
 
 /**
  * Une mesure jouable (§12.4) : une tenue seulement après un temps qui finit sur un
- * son, donc jamais au premier temps ; au moins deux attaques.
+ * son, donc jamais au premier temps ; au moins deux attaques en 4/4, une en 6/8.
  */
-export function isPlayableBar(cells: readonly BinaryCell[]): boolean {
+export function isPlayableBar(cells: readonly RhythmCell[]): boolean {
+  if (cells.length === 0) return false;
   const tiesOk = cells.every((cell, i) => {
     if (!startsHeld(cell)) return true;
     const previous = cells[i - 1];
     return previous !== undefined && endsSounding(previous);
   });
-  return tiesOk && attackCount(cells) >= 2;
+  const { minAttacks, beatsPerBar } = meterOfCells(cells);
+  return tiesOk && attackCount(cells) >= minAttacks * Math.ceil(cells.length / beatsPerBar);
 }
 
 function shuffle<T>(items: readonly T[], random: Random): T[] {
@@ -134,29 +142,32 @@ function permutations<T>(items: readonly T[]): T[][] {
 }
 
 /** Ces cellules peuvent-elles former une mesure jouable, dans un ordre ou un autre ? */
-export function canArrangeBar(cells: readonly BinaryCell[]): boolean {
+export function canArrangeBar(cells: readonly RhythmCell[]): boolean {
   return permutations(cells).some(isPlayableBar);
 }
 
-const sameBar = (a: readonly BinaryCell[], b: readonly BinaryCell[] | null | undefined) =>
+const sameBar = (a: readonly RhythmCell[], b: readonly RhythmCell[] | null | undefined) =>
   b !== null && b !== undefined && a.length === b.length && a.every((cell, i) => cell === b[i]);
 
 export interface ArrangeOptions {
   random: Random;
   /** Cellules proposées : les seules qui peuvent en remplacer une autre. */
-  choices: readonly BinaryCell[];
+  choices: readonly RhythmCell[];
   /** Mesure précédente, à ne pas reprendre telle quelle. */
-  previous?: readonly BinaryCell[] | null;
+  previous?: readonly RhythmCell[] | null;
+  /** Cellules à garder si possible (les nouvelles d'une étape) : remplacées en dernier. */
+  keep?: readonly RhythmCell[];
 }
 
 /**
  * Met les cellules tirées dans un ordre jouable, différent de la mesure précédente.
  * Si aucun ordre ne convient (trop de silences, une tenue sans note à prolonger), une
- * cellule est remplacée par une autre qui commence par une attaque.
+ * cellule est remplacée par une autre qui commence par une attaque : de préférence
+ * une cellule qui n'est pas à garder.
  */
-export function arrangeBar(cells: readonly BinaryCell[], options: ArrangeOptions): BinaryCell[] {
-  const { random, choices, previous } = options;
-  const firstFit = (candidates: readonly BinaryCell[][], avoidPrevious: boolean) =>
+export function arrangeBar(cells: readonly RhythmCell[], options: ArrangeOptions): RhythmCell[] {
+  const { random, choices, previous, keep = [] } = options;
+  const firstFit = (candidates: readonly RhythmCell[][], avoidPrevious: boolean) =>
     candidates.find(
       (candidate) => isPlayableBar(candidate) && !(avoidPrevious && sameBar(candidate, previous)),
     );
@@ -169,20 +180,27 @@ export function arrangeBar(cells: readonly BinaryCell[], options: ArrangeOptions
   if (replacements.length === 0) {
     throw new Error('Il faut au moins une cellule qui commence par une attaque');
   }
-  const substituted: BinaryCell[][] = [];
-  for (const index of shuffle(
+  const substitutions = (indices: readonly number[]) =>
+    indices.flatMap((index) =>
+      replacements.flatMap((replacement) =>
+        shuffle(permutations(cells.map((cell, i) => (i === index ? replacement : cell))), random),
+      ),
+    );
+  const indices = shuffle(
     cells.map((_, i) => i),
     random,
-  )) {
-    for (const replacement of replacements) {
-      const changed = cells.map((cell, i) => (i === index ? replacement : cell));
-      substituted.push(...shuffle(permutations(changed), random));
-    }
-  }
+  );
+  const kept = (index: number) => keep.includes(cells[index] as RhythmCell);
+  const keeping = substitutions(indices.filter((index) => !kept(index)));
+  const losing = substitutions(indices.filter(kept));
   const fallback =
-    firstFit(substituted, true) ?? firstFit(orders, false) ?? firstFit(substituted, false);
+    firstFit(keeping, true) ??
+    firstFit(orders, false) ??
+    firstFit(keeping, false) ??
+    firstFit(losing, true) ??
+    firstFit(losing, false);
   if (fallback) return fallback;
-  return cells.map(() => replacements[0] as BinaryCell);
+  return cells.map(() => replacements[0] as RhythmCell);
 }
 
 export interface BarSound {
@@ -203,11 +221,13 @@ function click(start: number, accent: boolean): NoteEvent {
 
 /**
  * Événements d'une mesure : décompte d'une mesure, puis le rythme sur une seule note,
- * chaque note coupée à 90 % de sa durée écrite, avec un clic par temps si métronome.
- * Une tenue sans note à prolonger (réponse impossible à jouer) devient un silence.
+ * chaque note coupée à 90 % de sa durée écrite, avec un clic par temps si métronome
+ * (plus aigu au premier temps de chaque mesure). En 6/8, le décompte fait entendre
+ * six croches. Une tenue sans note à prolonger (réponse impossible à jouer) devient
+ * un silence.
  */
 export function barEvents(options: {
-  cells: readonly BinaryCell[];
+  cells: readonly RhythmCell[];
   bpm: number;
   midi: number;
   presentation: RhythmPresentation;
@@ -215,11 +235,13 @@ export function barEvents(options: {
   const { cells, bpm, midi, presentation } = options;
   const beat = beatSeconds(bpm);
   const position = beat / POSITIONS_PER_BEAT;
-  const barStart = BEATS_PER_BAR * beat;
-  const events: NoteEvent[] = [];
-  for (let i = 0; i < BEATS_PER_BAR; i++) events.push(click(i * beat, i === 0));
+  const { beatsPerBar, countIn } = meterOfCells(cells);
+  const barStart = beatsPerBar * beat;
+  const events: NoteEvent[] = countIn.map(({ at, accent }) => click(at * beat, accent));
   if (presentation === 'click') {
-    for (let i = 0; i < cells.length; i++) events.push(click(barStart + i * beat, i === 0));
+    for (let i = 0; i < cells.length; i++) {
+      events.push(click(barStart + i * beat, i % beatsPerBar === 0));
+    }
   }
 
   const slots = cells.flatMap(slotsOf);
@@ -250,26 +272,34 @@ export function barEvents(options: {
 
 export interface RhythmBarOptions {
   /** Cellules tirées pour les temps ; leur ordre peut changer (§12.4). */
-  cells: readonly BinaryCell[];
-  choices: readonly BinaryCell[];
+  cells: readonly RhythmCell[];
+  choices: readonly RhythmCell[];
   presentation: RhythmPresentation;
   tempo: Tempo;
   random: Random;
   /** Mesure précédente : ni la même suite de cellules, ni la même note. */
-  previous?: { cells: readonly BinaryCell[]; midi: number } | null;
+  previous?: { cells: readonly RhythmCell[]; midi: number } | null;
   /** Tempo imposé (sinon tiré dans la plage du réglage). */
   bpm?: number;
   /** Cellules jouées dans l'ordre donné, qui doit être jouable (exemples de découverte). */
   fixedOrder?: boolean;
+  /** Nombre de mesures à la suite (une par défaut). */
+  bars?: number;
+  /** Cellules à garder si la mesure doit être réarrangée (les nouvelles d'une étape). */
+  keep?: readonly RhythmCell[];
 }
 
-/** Une mesure de 4 temps (§12.4). */
+/** Une mesure de dictée (§12.4) : 4 temps en 4/4, 2 en 6/8. */
 export function createRhythmBar(options: RhythmBarOptions): RhythmBar {
-  const { presentation, tempo, random, previous = null } = options;
-  if (options.cells.length !== BEATS_PER_BAR) {
-    throw new Error(`Une mesure compte ${BEATS_PER_BAR} temps, pas ${options.cells.length}`);
-  }
+  const { presentation, tempo, random, previous = null, bars = 1 } = options;
   const choices = sortCells(options.choices);
+  const meter = meterOfCells(choices);
+  const beats = meter.beatsPerBar * bars;
+  if (options.cells.length !== beats) {
+    throw new Error(
+      `${bars} mesure(s) en ${meter.signature} : ${beats} temps, pas ${options.cells.length}`,
+    );
+  }
   const missing = options.cells.find((cell) => !choices.includes(cell));
   if (missing) throw new Error(`« ${missing} » ne fait pas partie des réponses`);
 
@@ -278,17 +308,18 @@ export function createRhythmBar(options: RhythmBarOptions): RhythmBar {
   }
   const cells = options.fixedOrder
     ? [...options.cells]
-    : arrangeBar(options.cells, { random, choices, previous: previous?.cells });
-  const [low, high] = BPM_RANGES[tempo];
+    : arrangeBar(options.cells, { random, choices, previous: previous?.cells, keep: options.keep });
+  const [low, high] = meter.bpmRanges[tempo];
   const bpm = options.bpm ?? randomInt(random, low, high);
   const notes = RHYTHM_NOTES.filter((name) => midiOf(name) !== previous?.midi);
   const note = pick(random, notes);
   const midi = midiOf(note);
   const { events, barStart } = barEvents({ cells, bpm, midi, presentation });
   return {
-    family: 'rhy',
+    family: meter.family,
     presentation,
-    meter: '4/4',
+    meter: meter.signature,
+    bars,
     bpm,
     tempo,
     cells,
@@ -311,7 +342,7 @@ export interface BarMetrics {
 
 export interface BarResult extends BarMetrics {
   /** Cellule répondue pour chaque temps. */
-  answers: BinaryCell[];
+  answers: RhythmCell[];
   /** Réussite de chaque temps. */
   correct: boolean[];
 }
@@ -319,7 +350,7 @@ export interface BarResult extends BarMetrics {
 /** Chaque temps est jugé à part : la cellule répondue est-elle celle qui a été jouée ? */
 export function evaluateBar(
   bar: RhythmBar,
-  answers: readonly BinaryCell[],
+  answers: readonly RhythmCell[],
   metrics: BarMetrics,
 ): BarResult {
   if (answers.length !== bar.cells.length) {

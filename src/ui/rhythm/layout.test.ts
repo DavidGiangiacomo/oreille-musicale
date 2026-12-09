@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BINARY_CELLS, attackPositions } from '../../core/rhythm/cells';
+import { attackPositions, RHYTHM_CELLS, startsHeld } from '../../core/rhythm/cells';
 import { cellLayout, LAYOUT_HEIGHT, LAYOUT_TOP, type Shape } from './layout';
 
 const glyphs = (shapes: Shape[], glyph: string) =>
@@ -9,12 +9,12 @@ const rects = (shapes: Shape[]) =>
 
 describe('mise en page des cellules', () => {
   it('dessine une tête de note par note et reste dans le cadre commun', () => {
-    for (const cell of BINARY_CELLS) {
+    for (const cell of RHYTHM_CELLS) {
       const { width, shapes } = cellLayout(cell);
       const heads = glyphs(shapes, 'noteheadBlack').length;
       const attacks = attackPositions(cell).length;
       // Une tenue prolonge une note sans l'attaquer : sa tête est dessinée quand même.
-      expect(heads).toBe(attacks + (cell === 't' || cell === 'te' ? 1 : 0));
+      expect(heads).toBe(attacks + (startsHeld(cell) ? 1 : 0));
       expect(width).toBeGreaterThan(1);
       for (const rect of rects(shapes)) {
         expect(rect.y).toBeGreaterThanOrEqual(LAYOUT_TOP);
@@ -45,5 +45,20 @@ describe('mise en page des cellules', () => {
     expect(glyphs(cellLayout('re').shapes, 'rest8th')).toHaveLength(1);
     expect(cellLayout('t').shapes.filter((shape) => shape.type === 'tie')).toHaveLength(1);
     expect(cellLayout('q').shapes.filter((shape) => shape.type === 'tie')).toHaveLength(0);
+  });
+
+  it('écrit le 6/8 : noire pointée, croches sans triolet, soupir pointé, sicilienne', () => {
+    const beams = (cell: Parameters<typeof cellLayout>[0]) =>
+      rects(cellLayout(cell).shapes).filter((rect) => rect.height === 0.5).length;
+    expect(glyphs(cellLayout('dq').shapes, 'augmentationDot')).toHaveLength(1);
+    expect(beams('eee')).toBe(1);
+    expect(glyphs(cellLayout('eee').shapes, 'tuplet3')).toHaveLength(0);
+    expect(glyphs(cellLayout('qe').shapes, 'flag8thUp')).toHaveLength(1);
+    expect(glyphs(cellLayout('eq').shapes, 'flag8thUp')).toHaveLength(1);
+    expect(glyphs(cellLayout('dr').shapes, 'restQuarter')).toHaveLength(1);
+    expect(glyphs(cellLayout('dr').shapes, 'augmentationDot')).toHaveLength(1);
+    expect(beams('dese')).toBe(2); // ligature et tronçon de la double
+    expect(glyphs(cellLayout('dese').shapes, 'augmentationDot')).toHaveLength(1);
+    expect(cellLayout('dt').shapes.filter((shape) => shape.type === 'tie')).toHaveLength(1);
   });
 });
