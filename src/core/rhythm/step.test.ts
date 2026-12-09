@@ -13,6 +13,7 @@ import {
   nextRhythmBar,
   rhythmChoices,
   rhythmTempo,
+  stepMeter,
   type RhythmPhase,
 } from './step';
 
@@ -27,10 +28,25 @@ describe('cellules proposées', () => {
     expect(rhythmChoices(step('rhy.count.04'), 'train')).toEqual(['q', 'ee', 'r', 'ssss', 'ess']);
     expect(phasesOf(step('rhy.click.01'))).toEqual(['discover', 'train', 'test']);
   });
+
+  it('en 6/8, ajoute la noire pointée au soupir pointé et à la tenue', () => {
+    expect(rhythmChoices(step('rh6.click.02'), 'contrast')).toEqual(['eee', 'qe']);
+    expect(rhythmChoices(step('rh6.click.04'), 'contrast')).toEqual(['dq', 'dr']);
+    expect(rhythmChoices(step('rh6.click.06'), 'contrast')).toEqual(['dq', 'dr', 'dt']);
+    expect(rhythmChoices(step('rh6.count.06'), 'train')).toEqual([
+      'dq',
+      'eee',
+      'qe',
+      'eq',
+      'dr',
+      'dese',
+      'dt',
+    ]);
+  });
 });
 
 describe('mesures d’une étape', () => {
-  const rhythmSteps = stepsOfTrack('rhythm');
+  const rhythmSteps = [...stepsOfTrack('rhythm'), ...stepsOfTrack('rhythm6')];
 
   it('jouables, dans les cellules de la phase, avec une cellule nouvelle à chaque mesure', () => {
     fc.assert(
@@ -52,6 +68,8 @@ describe('mesures d’une étape', () => {
               previous,
             });
             expect(isPlayableBar(bar.cells)).toBe(true);
+            expect(bar.cells).toHaveLength(stepMeter(current).beatsPerBar);
+            expect(bar.family).toBe(current.family);
             expect(bar.cells.every((cell) => choices.includes(cell))).toBe(true);
             expect(bar.choices).toEqual(choices);
             expect(bar.presentation).toBe(current.presentation);
@@ -78,8 +96,9 @@ describe('mesures d’une étape', () => {
       fc.property(fc.integer(), fc.constantFrom(...rhythmSteps), (seed, current) => {
         const random = createRandom(seed);
         const plan = createRhythmTestPlan(current, random);
-        expect(plan.length).toBe(Math.ceil(testLength(current) / 4));
-        expect(plan.every((bar) => bar.length === 4)).toBe(true);
+        const { beatsPerBar } = stepMeter(current);
+        expect(plan.length).toBe(Math.ceil(testLength(current) / beatsPerBar));
+        expect(plan.every((bar) => bar.length === beatsPerBar)).toBe(true);
         const planned = plan.flat();
         for (const cell of current.newItems) {
           expect(planned.filter((c) => c === cell).length).toBeGreaterThanOrEqual(2);
@@ -111,6 +130,18 @@ describe('découverte', () => {
       't',
       'q',
       'r',
+    ]);
+  });
+
+  it('en 6/8 : noire pointée et nouvelle cellule, sur deux mesures', () => {
+    const bars = discoveryBars(step('rh6.click.06'), 'dt', createRandom(3));
+    expect(bars.map((bar) => bar.cells)).toEqual(Array(3).fill(['dq', 'dt', 'dq', 'dt']));
+    expect(bars.every((bar) => bar.bars === 2 && bar.meter === '6/8')).toBe(true);
+    expect(comparisonBar(step('rh6.click.06'), 'dt', 'dr', createRandom(4)).cells).toEqual([
+      'dq',
+      'dt',
+      'dq',
+      'dr',
     ]);
   });
 });

@@ -1,4 +1,9 @@
-import { blockLength, type RhythmBlock, type SessionBlock } from '../../core/session/review';
+import {
+  blockLength,
+  isRhythmBlock,
+  type RhythmBlock,
+  type SessionBlock,
+} from '../../core/session/review';
 import { ANSWERS_PER_REVIEW } from '../../core/srs';
 import { answerLabel, contextTitle, itemShort } from '../items';
 
@@ -25,11 +30,12 @@ export function blockTitle(block: SessionBlock): string {
 function rhythmDescription(block: RhythmBlock): string {
   const bars = `${block.bars.length} mesures`;
   if (block.kind === 'duel') {
-    const helped = block.choices.length > block.focus.length ? ', avec des noires' : '';
+    const pulse = block.family === 'rh6' ? 'noires pointées' : 'noires';
+    const helped = block.choices.length > block.focus.length ? `, avec des ${pulse}` : '';
     return `Deux cellules seulement${helped}, ${bars}. En cas d’erreur, écoute la bonne mesure et la tienne pour comparer.`;
   }
   const count = block.focus.length;
-  const items = block.focus.map((cell) => itemShort('rhy', cell)).join(', ');
+  const items = block.focus.map((cell) => itemShort(block.family, cell)).join(', ');
   const others = block.bars.flat().some((cell) => !block.focus.includes(cell));
   const mixed = others ? ', mêlées à d’autres' : '';
   return `${count} cellule${count > 1 ? 's' : ''} à réviser (${items})${mixed} : ${bars}, à écrire temps par temps.`;
@@ -37,7 +43,7 @@ function rhythmDescription(block: RhythmBlock): string {
 
 /** Ce que la séance demande, en une phrase. */
 export function blockDescription(block: SessionBlock): string {
-  if (block.family === 'rhy') return rhythmDescription(block);
+  if (isRhythmBlock(block)) return rhythmDescription(block);
   if (block.kind === 'duel') {
     const what = {
       int: 'intervalles',

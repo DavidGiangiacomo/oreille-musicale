@@ -1,4 +1,5 @@
 // Note automatique d'une révision (docs/DESIGN.md §8.2 et §8.3).
+import { isRhythmFamily } from '../rhythm/meter';
 
 /** Note FSRS : 1 À revoir, 2 Difficile, 3 Bien, 4 Facile. */
 export type Grade = 1 | 2 | 3 | 4;
@@ -28,7 +29,8 @@ export const RHYTHM_REFERENCE_MS = 2000;
 
 /** Temps de référence de départ d'un contexte de réponse (« int:asc », « rhy:click »). */
 export function defaultReferenceMs(context: string): number {
-  return context.startsWith('rhy:') ? RHYTHM_REFERENCE_MS : DEFAULT_REFERENCE_MS;
+  const [family = ''] = context.split(':');
+  return isRhythmFamily(family) ? RHYTHM_REFERENCE_MS : DEFAULT_REFERENCE_MS;
 }
 const MIN_REFERENCE_SAMPLES = 5;
 

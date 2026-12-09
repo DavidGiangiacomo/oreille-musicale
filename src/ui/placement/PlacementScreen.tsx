@@ -8,20 +8,21 @@ import {
   type TrackId,
 } from '../../core/curriculum';
 import { competenceId, createQuestion, type Question } from '../../core/exercise/families';
+import type { TrackFamily } from '../../core/exercise/question';
 import type { RhythmPresentation } from '../../core/exercise/rendition';
 import { attemptFromEntry, type ProgressEvent, type SessionRecord } from '../../core/journal';
 import { projectSteps } from '../../core/progress/projection';
 import { createRandom } from '../../core/random';
 import { attemptsFromBar } from '../../core/rhythm/attempts';
 import {
-  BEATS_PER_BAR,
   createRhythmBar,
   evaluateBar,
   type BarMetrics,
   type BarResult,
   type RhythmBar,
 } from '../../core/rhythm/bar';
-import type { BinaryCell } from '../../core/rhythm/cells';
+import type { RhythmCell } from '../../core/rhythm/cells';
+import { isRhythmFamily, METERS } from '../../core/rhythm/meter';
 import { playableChoices } from '../../core/rhythm/plan';
 import {
   PLACEMENT,
@@ -143,17 +144,19 @@ export function PlacementScreen() {
 
 /**
  * Unité d'un palier : des questions, ou des mesures de rythme jugées temps par temps
- * (§12.7) ; le seuil reste de 5/6.
+ * (§12.7 : 3 mesures de 4/4, 6 de 6/8) ; le seuil reste de 5/6.
  */
-function tierUnit(rhythm: boolean) {
-  return rhythm
+function tierUnit(family: TrackFamily) {
+  const { beats, passMin } = RHYTHM_PLACEMENT;
+  const bars = isRhythmFamily(family) ? beats / METERS[family].beatsPerBar : 0;
+  return isRhythmFamily(family)
     ? {
-        length: RHYTHM_PLACEMENT.bars,
-        answers: RHYTHM_PLACEMENT.bars * BEATS_PER_BAR,
-        passMin: RHYTHM_PLACEMENT.passMin,
+        length: bars,
+        answers: beats,
+        passMin,
         passed: rhythmTierPassed,
-        size: `${RHYTHM_PLACEMENT.bars} mesures`,
-        needed: `${RHYTHM_PLACEMENT.passMin} temps justes sur ${RHYTHM_PLACEMENT.bars * BEATS_PER_BAR}`,
+        size: `${bars} mesures`,
+        needed: `${passMin} temps justes sur ${beats}`,
       }
     : {
         length: PLACEMENT.questionsPerTier,
@@ -167,8 +170,8 @@ function tierUnit(rhythm: boolean) {
 
 function PlacementRun({ track, tiers: initial }: { track: TrackDef; tiers: PlacementTier[] }) {
   const { settings } = useSettings();
-  const rhythm = track.family === 'rhy';
-  const unit = tierUnit(rhythm);
+  const rhythm = isRhythmFamily(track.family);
+  const unit = tierUnit(track.family);
   // Paliers figés au démarrage : valider un palier change la progression, pas le test en cours.
   const [tiers] = useState(initial);
   const [random] = useState(() => createRandom(newSeed()));
@@ -190,7 +193,8 @@ function PlacementRun({ track, tiers: initial }: { track: TrackDef; tiers: Place
   function questionFor(tierIndex: number, index: number, previous: number | null): Question {
     const tier = tiers[tierIndex] as PlacementTier;
     const family = tier.step.family;
-    if (family === 'rhy') throw new Error('Pas de test de positionnement pour le rythme');
+    if (isRhythmFamily(family))
+      throw new Error('Palier de rythme : des mesures, pas des questions');
     return createQuestion(family, {
       item: plans[tierIndex]?.[index] as string,
       presentation: tier.step.presentation,
@@ -205,7 +209,7 @@ function PlacementRun({ track, tiers: initial }: { track: TrackDef; tiers: Place
   function barFor(tierIndex: number, index: number, previous: RhythmBar | null): RhythmBar {
     const tier = tiers[tierIndex] as PlacementTier;
     return createRhythmBar({
-      cells: barPlans[tierIndex]?.[index] as BinaryCell[],
+      cells: barPlans[tierIndex]?.[index] as RhythmCell[],
       choices: playableChoices(tier.step.items),
       presentation: tier.step.presentation as RhythmPresentation,
       tempo: 'normal',
@@ -236,7 +240,7 @@ function PlacementRun({ track, tiers: initial }: { track: TrackDef; tiers: Place
     });
   }
 
-  function answerBar(answers: BinaryCell[], metrics: BarMetrics) {
+  function answerBar(answers: RhythmCell[], metrics: BarMetrics) {
     if (stage.kind !== 'bar' || stage.result) return;
     const result = evaluateBar(stage.bar, answers, metrics);
     const correct = result.correct.filter(Boolean).length;

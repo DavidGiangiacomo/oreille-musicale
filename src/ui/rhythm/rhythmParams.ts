@@ -1,6 +1,6 @@
 import type { RhythmPresentation, Tempo } from '../../core/exercise/rendition';
 import { RHYTHM_PRESENTATIONS } from '../../core/rhythm/bar';
-import { isBinaryCell, type BinaryCell } from '../../core/rhythm/cells';
+import { isRhythmCell, type RhythmCell } from '../../core/rhythm/cells';
 import {
   canPlayCells,
   createRhythmSeriesConfig,
@@ -15,7 +15,7 @@ export function isRhythmPresentation(value: string): value is RhythmPresentation
 /** Adresse d'une série de dictées rythmiques : `/rythme?p=click&c=q,ee,r&n=10`. */
 export function rhythmPath(
   presentation: RhythmPresentation,
-  cells: readonly BinaryCell[],
+  cells: readonly RhythmCell[],
   length: number = DEFAULT_RHYTHM_SERIES_LENGTH,
 ): string {
   const params = new URLSearchParams({ p: presentation, c: cells.join(','), n: String(length) });
@@ -29,7 +29,7 @@ export function rhythmConfigFromParams(
 ): RhythmSeriesConfig | null {
   const presentation = params.get('p') ?? '';
   if (!isRhythmPresentation(presentation)) return null;
-  const cells = [...new Set((params.get('c') ?? '').split(','))].filter(isBinaryCell);
+  const cells = [...new Set((params.get('c') ?? '').split(','))].filter(isRhythmCell);
   if (!canPlayCells(cells)) return null;
   const length = Number(params.get('n') ?? DEFAULT_RHYTHM_SERIES_LENGTH);
   if (!Number.isInteger(length) || length < 1 || length > 100) return null;

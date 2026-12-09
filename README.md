@@ -2,7 +2,7 @@
 
 Application web et Android pour entraîner son oreille musicale : reconnaissance d'intervalles, d'accords, de gammes et de modes, dictée rythmique, difficulté progressive, suivi de progression et révisions espacées.
 
-**Essayer** : <https://davidgiangiacomo.github.io/oreille-musicale/> (parcours Intervalles, Triades, Septièmes, Renversements, Gammes, Modes et Rythme binaire, séance du jour avec révisions espacées, entraînement libre, dont la dictée rythmique).
+**Essayer** : <https://davidgiangiacomo.github.io/oreille-musicale/> (parcours Intervalles, Triades, Septièmes, Renversements, Gammes, Modes, Rythme binaire et Rythme ternaire, séance du jour avec révisions espacées, entraînement libre, dont la dictée rythmique).
 
 Le projet avance jalon par jalon. La conception est décrite dans le [document de conception](docs/DESIGN.md), et le plan de réalisation suit les [issues](https://github.com/DavidGiangiacomo/oreille-musicale/issues).
 

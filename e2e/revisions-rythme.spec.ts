@@ -96,9 +96,12 @@ test('positionnement en rythme, puis révision des cellules à l’échéance', 
 
   // Trois jours plus tard, la noire et les deux croches sont dues ; les erreurs du
   // palier 2 ont aussi programmé des duels de cellules.
+  // Retour à l'accueil sans recharger : les dernières réponses du palier finissent de
+  // s'enregistrer (un rechargement immédiat pourrait les interrompre).
   await page.clock.setSystemTime(dayAfter(3));
-  await page.goto('./');
-  seen = 0;
+  await page.evaluate(() => {
+    window.location.hash = '#/';
+  });
   const daily = page.getByRole('region', { name: 'Séance du jour' });
   await expect(daily.getByText(/^2 révisions · 2 duels/)).toBeVisible();
   await daily.getByRole('button', { name: 'Commencer la séance du jour' }).click();

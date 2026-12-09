@@ -4,6 +4,7 @@ import type {
   Presentation,
   RhythmPresentation,
 } from '../core/exercise/rendition';
+import type { RhythmFamily } from '../core/rhythm/meter';
 import { formatNote, INTERVALS, type IntervalCode, type NoteName } from '../core/theory';
 
 export function capitalize(text: string): string {
@@ -29,9 +30,16 @@ export function rhythmPresentationLabel(presentation: RhythmPresentation): strin
   return { click: 'avec métronome', count: 'décompte seul' }[presentation];
 }
 
-/** Titre d'une série de dictées : « Dictée rythmique · avec métronome ». */
-export function rhythmTitle(presentation: RhythmPresentation): string {
-  return `Dictée rythmique · ${rhythmPresentationLabel(presentation)}`;
+/**
+ * Titre d'une série de dictées : « Dictée rythmique · avec métronome », ou « Dictée
+ * rythmique en 6/8 · décompte seul » en ternaire.
+ */
+export function rhythmTitle(
+  presentation: RhythmPresentation,
+  family: RhythmFamily = 'rhy',
+): string {
+  const meter = family === 'rh6' ? ' en 6/8' : '';
+  return `Dictée rythmique${meter} · ${rhythmPresentationLabel(presentation)}`;
 }
 
 /** « Tierce mineure ascendante », « Triton descendant »… */

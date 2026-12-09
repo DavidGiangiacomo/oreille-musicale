@@ -2,7 +2,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { createRandom } from '../random';
 import { canArrangeBar } from './bar';
-import { BINARY_CELLS, type BinaryCell } from './cells';
+import { BINARY_CELLS, TERNARY_CELLS, type RhythmCell } from './cells';
 import { barsFromBeats, padToBars, playableChoices } from './plan';
 
 const sorted = (cells: readonly string[]) => [...cells].sort();
@@ -17,11 +17,18 @@ describe('playableChoices', () => {
     expect(playableChoices(['t', 'ee'])).toEqual(['ee', 't']);
     expect(playableChoices(['des', 'ess'])).toEqual(['ess', 'des']);
   });
+
+  it('en 6/8, ajoute la noire pointée', () => {
+    expect(playableChoices(['dr', 'dt'])).toEqual(['dq', 'dr', 'dt']);
+    expect(playableChoices(['dt', 'eee'])).toEqual(['eee', 'dt']);
+    expect(playableChoices(['dq', 'dt'])).toEqual(['dq', 'dt']);
+    expect(playableChoices(['qe', 'dese'])).toEqual(['qe', 'dese']);
+  });
 });
 
 describe('padToBars', () => {
   it('complète jusqu’à une mesure entière', () => {
-    const counts = new Map<BinaryCell, number>([
+    const counts = new Map<RhythmCell, number>([
       ['r', 3],
       ['ssss', 3],
       ['q', 3],
@@ -39,7 +46,7 @@ describe('barsFromBeats', () => {
       fc.property(fc.array(cell, { minLength: 1, maxLength: 4 }), fc.integer(), (others, seed) => {
         // Moitié de noires : assez de notes pour que chaque mesure puisse se jouer.
         const random = createRandom(seed);
-        const beats = others.flatMap((c) => [c, 'q', c, 'q'] as BinaryCell[]);
+        const beats = others.flatMap((c) => [c, 'q', c, 'q'] as RhythmCell[]);
         const shuffled = [...beats].sort(() => random.next() - 0.5);
         const bars = barsFromBeats(shuffled);
         expect(sorted(bars.flat())).toEqual(sorted(beats));
@@ -52,7 +59,26 @@ describe('barsFromBeats', () => {
     );
   });
 
+  it('en 6/8, fait des mesures de deux temps, jouables', () => {
+    const cell = fc.constantFrom(...TERNARY_CELLS);
+    fc.assert(
+      fc.property(fc.array(cell, { minLength: 1, maxLength: 6 }), fc.integer(), (others, seed) => {
+        const random = createRandom(seed);
+        const beats = others.flatMap((c) => [c, 'dq'] as RhythmCell[]);
+        const shuffled = [...beats].sort(() => random.next() - 0.5);
+        const bars = barsFromBeats(shuffled);
+        expect(sorted(bars.flat())).toEqual(sorted(beats));
+        for (const bar of bars) {
+          expect(bar).toHaveLength(2);
+          expect(canArrangeBar(bar)).toBe(true);
+        }
+      }),
+      { numRuns: 200 },
+    );
+  });
+
   it('refuse des temps qui ne font pas des mesures entières', () => {
     expect(() => barsFromBeats(['q', 'q', 'q'])).toThrow();
+    expect(() => barsFromBeats(['dq', 'dq', 'dq'])).toThrow();
   });
 });

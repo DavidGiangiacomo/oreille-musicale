@@ -6,7 +6,15 @@ import { activeConfusions, confusionBoost, pendingDuels } from '../progress/conf
 import { currentStep, type StepState } from '../progress/projection';
 import type { Random } from '../random';
 import type { ReviewState } from '../srs';
-import { blockLength, planDuel, planReview, type ReviewPlan, type SessionBlock } from './review';
+import { isRhythmFamily } from '../rhythm/meter';
+import {
+  blockLength,
+  isRhythmBlock,
+  planDuel,
+  planReview,
+  type ReviewPlan,
+  type SessionBlock,
+} from './review';
 
 export const DAILY = {
   /** Duels par séance au plus. */
@@ -15,8 +23,10 @@ export const DAILY = {
   reviewQuestionSeconds: 9,
   /** Un duel prend plus de temps : écoute comparée après chaque réponse. */
   duelQuestionSeconds: 14,
-  /** Une mesure de dictée : décompte, mesure, écriture des 4 temps et feedback (s). */
-  rhythmBarSeconds: 25,
+  /** Une mesure de dictée : décompte, écoute et feedback (s)… */
+  rhythmBarSeconds: 9,
+  /** … plus l'écriture de chaque temps : 25 s pour une mesure de 4/4, 17 s en 6/8. */
+  rhythmBeatSeconds: 4,
 } as const;
 
 export interface DailyPlan {
@@ -62,12 +72,11 @@ export function planDailySession(input: DailyInput): DailyPlan {
 }
 
 function blockSeconds(block: SessionBlock): number {
-  const unit =
-    block.family === 'rhy'
-      ? DAILY.rhythmBarSeconds
-      : block.kind === 'duel'
-        ? DAILY.duelQuestionSeconds
-        : DAILY.reviewQuestionSeconds;
+  if (isRhythmBlock(block)) {
+    const beats = block.bars.reduce((sum, bar) => sum + bar.length, 0);
+    return block.bars.length * DAILY.rhythmBarSeconds + beats * DAILY.rhythmBeatSeconds;
+  }
+  const unit = block.kind === 'duel' ? DAILY.duelQuestionSeconds : DAILY.reviewQuestionSeconds;
   return blockLength(block) * unit;
 }
 
@@ -80,8 +89,8 @@ export function dailyStep(
   steps: readonly StepDef[],
   states: ReadonlyMap<string, StepState>,
 ): StepDef | null {
-  const rhythm = steps.filter((step) => step.family === 'rhy');
-  const others = steps.filter((step) => step.family !== 'rhy');
+  const rhythm = steps.filter((step) => isRhythmFamily(step.family));
+  const others = steps.filter((step) => !isRhythmFamily(step.family));
   const fromOthers = currentStep(others, states);
   const fromRhythm = currentStep(rhythm, states);
   if (!fromOthers || !fromRhythm) return fromOthers ?? fromRhythm;

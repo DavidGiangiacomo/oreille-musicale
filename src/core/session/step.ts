@@ -5,6 +5,7 @@ import { answersFor, createQuestion, FAMILIES, type Question } from '../exercise
 import type { Difficulty, FamilyId, Generation, Sound } from '../exercise/question';
 import { selectWithFocus, type AskedItem } from '../exercise/selection';
 import type { Random } from '../random';
+import { isRhythmFamily } from '../rhythm/meter';
 import { arrange, spread } from './plan';
 
 export { longestRun } from './plan';
@@ -15,7 +16,7 @@ export type { Difficulty } from '../exercise/question';
  * des questions isolées : leur déroulé est dans core/rhythm/step.
  */
 function questionFamily(step: StepDef): FamilyId {
-  if (step.family === 'rhy') throw new Error(`Étape de rythme : ${step.id}`);
+  if (isRhythmFamily(step.family)) throw new Error(`Étape de rythme : ${step.id}`);
   return step.family;
 }
 

@@ -5,6 +5,8 @@ import {
   CELLS,
   endsSounding,
   isBinaryCell,
+  isRhythmCell,
+  isTernaryCell,
   isTriplet,
   POSITIONS_PER_BEAT,
   slotsOf,
@@ -12,7 +14,9 @@ import {
   startsHeld,
   startsWithAttack,
   syllablesOf,
+  TERNARY_CELLS,
 } from './cells';
+import { meterOfCell, meterOfCells, METERS } from './meter';
 
 describe('cellules binaires', () => {
   it('sont les 13 du parcours, dans son ordre (§12.2)', () => {
@@ -87,5 +91,59 @@ describe('cellules binaires', () => {
     expect(isBinaryCell('des')).toBe(true);
     expect(isBinaryCell('M3')).toBe(false);
     expect(sortCells(['te', 'q', 'zz', 'ee', 'q'])).toEqual(['q', 'ee', 'te']);
+  });
+});
+
+describe('cellules ternaires', () => {
+  it('sont les 7 du parcours, dans son ordre (§12.2)', () => {
+    expect(TERNARY_CELLS).toEqual(['dq', 'eee', 'qe', 'eq', 'dr', 'dese', 'dt']);
+  });
+
+  it('ont des positions toutes différentes, sur la grille des croches et des doubles du 6/8', () => {
+    expect(new Set(TERNARY_CELLS.map((cell) => CELLS[cell].pattern)).size).toBe(7);
+    for (const cell of TERNARY_CELLS) {
+      expect(slotsOf(cell)).toHaveLength(POSITIONS_PER_BEAT);
+      expect(attackPositions(cell).every((position) => position % 2 === 0)).toBe(true);
+      expect(isTriplet(cell)).toBe(false);
+    }
+    expect(attackPositions('dese')).toEqual([0, 6, 8]);
+  });
+
+  it('donnent les syllabes Takadimi du 6/8', () => {
+    expect(syllablesOf('dq')).toEqual(['ta']);
+    expect(syllablesOf('eee')).toEqual(['ta', 'ki', 'da']);
+    expect(syllablesOf('qe')).toEqual(['ta', 'da']);
+    expect(syllablesOf('eq')).toEqual(['ta', 'ki']);
+    expect(syllablesOf('dese')).toEqual(['ta', 'di', 'da']);
+    expect(syllablesOf('dr')).toEqual([]);
+    expect(syllablesOf('dt')).toEqual([]);
+  });
+
+  it('se distinguent des cellules binaires, et chacune donne sa mesure', () => {
+    expect(isTernaryCell('dt')).toBe(true);
+    expect(isTernaryCell('t')).toBe(false);
+    expect(isRhythmCell('dese')).toBe(true);
+    expect(isRhythmCell('toString')).toBe(false);
+    expect(sortCells(['dt', 'eee', 'dq'])).toEqual(['dq', 'eee', 'dt']);
+    expect(meterOfCell('dt')).toBe(METERS.rh6);
+    expect(meterOfCell('t')).toBe(METERS.rhy);
+    expect(meterOfCells(['qe', 'dq']).signature).toBe('6/8');
+    expect(() => meterOfCells(['q', 'dq'])).toThrow();
+  });
+});
+
+describe('mesures', () => {
+  it('6/8 : deux temps, décompte de six croches accentuées sur 1 et 4', () => {
+    const { beatsPerBar, countIn, bpmRanges } = METERS.rh6;
+    expect(beatsPerBar).toBe(2);
+    expect(countIn.map((click) => click.at * 3)).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(countIn.filter((click) => click.accent).map((click) => click.at)).toEqual([0, 1]);
+    expect(bpmRanges.normal).toEqual([44, 60]);
+  });
+
+  it('4/4 : quatre temps, accent sur le premier', () => {
+    const { beatsPerBar, countIn } = METERS.rhy;
+    expect(beatsPerBar).toBe(4);
+    expect(countIn.filter((click) => click.accent).map((click) => click.at)).toEqual([0]);
   });
 });

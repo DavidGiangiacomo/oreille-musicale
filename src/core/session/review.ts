@@ -14,13 +14,13 @@ import type { Presentation, RhythmPresentation } from '../exercise/rendition';
 import { DUEL_LENGTH, type Duel } from '../progress/confusion';
 import type { Random } from '../random';
 import {
-  BEATS_PER_BAR,
   createRhythmBar,
   parseRhythmCompetence,
   RHYTHM_PRESENTATIONS,
   type RhythmBar,
 } from '../rhythm/bar';
-import { sortCells, type BinaryCell } from '../rhythm/cells';
+import { sortCells, type RhythmCell } from '../rhythm/cells';
+import { isRhythmFamily, METERS, RHYTHM_FAMILIES, type RhythmFamily } from '../rhythm/meter';
 import { padToBars, planBars, playableChoices } from '../rhythm/plan';
 import { ANSWERS_PER_REVIEW, dueReviews, type ReviewState } from '../srs';
 import { arrange, spread } from './plan';
@@ -54,24 +54,28 @@ export interface QuestionBlock {
  */
 export interface RhythmBlock {
   kind: 'review' | 'duel';
-  /** « rhy:click ». */
+  /** « rhy:click », « rh6:count ». */
   context: string;
-  family: 'rhy';
+  family: RhythmFamily;
   presentation: RhythmPresentation;
   /** Cellules proposées, dans l'ordre du parcours. */
-  choices: BinaryCell[];
+  choices: RhythmCell[];
   /** Cellules à réviser (révision) ou les deux du duel. */
-  focus: BinaryCell[];
+  focus: RhythmCell[];
   /** Cellules de chaque mesure, dans l'ordre (l'ordre des temps peut changer à l'écoute). */
-  bars: BinaryCell[][];
+  bars: RhythmCell[][];
 }
 
 /** Un bloc de la séance du jour : des questions ou des mesures. */
 export type SessionBlock = QuestionBlock | RhythmBlock;
 
+export function isRhythmBlock(block: SessionBlock): block is RhythmBlock {
+  return isRhythmFamily(block.family);
+}
+
 /** Nombre de questions d'un bloc, ou de mesures pour le rythme. */
 export function blockLength(block: SessionBlock): number {
-  return block.family === 'rhy' ? block.bars.length : block.plan.length;
+  return isRhythmBlock(block) ? block.bars.length : block.plan.length;
 }
 
 export interface ReviewPlan {
@@ -109,19 +113,20 @@ export function practicableReviews(
   return new Map([...reviews].filter(([id]) => practicable(id)));
 }
 
-/** Révisions d'une présentation de rythme, en mesures (§12.7). */
+/** Révisions d'une mesure et d'une présentation de rythme, en mesures (§12.7). */
 function rhythmReviewBlock(
+  family: RhythmFamily,
   presentation: RhythmPresentation,
-  focus: readonly BinaryCell[],
-  acquired: readonly BinaryCell[],
+  focus: readonly RhythmCell[],
+  acquired: readonly RhythmCell[],
   random: Random,
   boost?: ReadonlyMap<string, number>,
 ): RhythmBlock {
-  const counts = new Map<BinaryCell, number>();
+  const counts = new Map<RhythmCell, number>();
   for (const cell of focus) counts.set(cell, ANSWERS_PER_REVIEW);
   const others = acquired.filter((cell) => !focus.includes(cell));
   if (others.length > 0) {
-    const distractors = new Map<BinaryCell, number>();
+    const distractors = new Map<RhythmCell, number>();
     const total = distractorCount(focus.length * ANSWERS_PER_REVIEW);
     const boosted = others.filter((cell) => (boost?.get(cell) ?? 0) > 0);
     const bonus = Math.min(boosted.length, Math.ceil(total / 2));
@@ -133,8 +138,8 @@ function rhythmReviewBlock(
   padToBars(counts, others.length > 0 ? others : focus, random);
   return {
     kind: 'review',
-    context: `rhy:${presentation}`,
-    family: 'rhy',
+    context: `${family}:${presentation}`,
+    family,
     presentation,
     choices: playableChoices([...acquired, ...counts.keys()]),
     focus: sortCells(focus),
@@ -208,19 +213,23 @@ export function planReview(
     }
   }
 
-  // Cellules rythmiques : une révision en mesures par présentation.
-  for (const presentation of RHYTHM_PRESENTATIONS) {
-    const inContext = (id: string) => parseRhythmCompetence(id)?.presentation === presentation;
-    const cellOf = (id: string) => parseRhythmCompetence(id)?.cell as BinaryCell;
-    const focus = selected
-      .map((s) => s.competenceId)
-      .filter(inContext)
-      .map(cellOf);
-    if (focus.length === 0) continue;
-    const owned = [...reviews.keys()].filter(inContext).map(cellOf);
-    blocks.push(
-      rhythmReviewBlock(presentation, focus, owned, random, boost?.(`rhy:${presentation}`)),
-    );
+  // Cellules rythmiques : une révision en mesures par mesure (4/4, 6/8) et présentation.
+  for (const family of RHYTHM_FAMILIES) {
+    for (const presentation of RHYTHM_PRESENTATIONS) {
+      const inContext = (id: string) => {
+        const parsed = parseRhythmCompetence(id);
+        return parsed?.family === family && parsed.presentation === presentation;
+      };
+      const cellOf = (id: string) => parseRhythmCompetence(id)?.cell as RhythmCell;
+      const focus = selected
+        .map((s) => s.competenceId)
+        .filter(inContext)
+        .map(cellOf);
+      if (focus.length === 0) continue;
+      const owned = [...reviews.keys()].filter(inContext).map(cellOf);
+      const context = `${family}:${presentation}`;
+      blocks.push(rhythmReviewBlock(family, presentation, focus, owned, random, boost?.(context)));
+    }
   }
   return {
     blocks,
@@ -236,30 +245,38 @@ function sortItems(family: FamilyId, items: readonly string[]): string[] {
   return [...items].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
 }
 
-/** Temps d'un duel de rythme : les 10 réponses d'un duel, complétées en mesures entières. */
-export const RHYTHM_DUEL_BEATS = Math.ceil(DUEL_LENGTH / BEATS_PER_BAR) * BEATS_PER_BAR;
-/** Avec la noire en plus : 4 mesures, dont la moitié des temps sur les deux cellules. */
-export const RHYTHM_HELPED_DUEL_BEATS = 4 * BEATS_PER_BAR;
+/**
+ * Temps d'un duel de rythme : les 10 réponses d'un duel, complétées en mesures entières
+ * (3 mesures de 4/4, 6 de 6/8).
+ */
+export const RHYTHM_DUEL_BEATS = 12;
+/** Avec la noire en plus : 16 temps, dont la moitié sur les deux cellules. */
+export const RHYTHM_HELPED_DUEL_BEATS = 16;
 
 /**
- * Duel de rythme (§12.7) : des mesures faites des deux cellules seulement, la noire en
- * plus quand elles ne suffisent pas à faire une mesure jouable.
+ * Duel de rythme (§12.7) : des mesures faites des deux cellules seulement, la noire (la
+ * noire pointée en 6/8) en plus quand elles ne suffisent pas à faire une mesure jouable.
  */
-function planRhythmDuel(duel: Duel, presentation: RhythmPresentation, random: Random): RhythmBlock {
+function planRhythmDuel(
+  duel: Duel,
+  family: RhythmFamily,
+  presentation: RhythmPresentation,
+  random: Random,
+): RhythmBlock {
   const pair = sortCells(duel.pair);
   const choices = playableChoices(pair);
-  const counts = new Map<BinaryCell, number>();
+  const counts = new Map<RhythmCell, number>();
   if (choices.length === pair.length) {
     spread(counts, pair, RHYTHM_DUEL_BEATS, random);
   } else {
-    // Deux noires par mesure portent les cellules du duel.
+    // Une noire sur deux temps porte les cellules du duel.
     spread(counts, pair, RHYTHM_HELPED_DUEL_BEATS / 2, random);
-    counts.set('q', RHYTHM_HELPED_DUEL_BEATS / 2);
+    counts.set(METERS[family].pulse, RHYTHM_HELPED_DUEL_BEATS / 2);
   }
   return {
     kind: 'duel',
     context: duel.context,
-    family: 'rhy',
+    family,
     presentation,
     choices,
     focus: pair,
@@ -272,9 +289,9 @@ function planRhythmDuel(duel: Duel, presentation: RhythmPresentation, random: Ra
  * familles où l'élément joué est la réponse (intervalles, accords, cellules).
  */
 export function planDuel(duel: Duel, random: Random): SessionBlock {
-  const [prefix, rhythm] = duel.context.split(':');
-  if (prefix === 'rhy' && RHYTHM_PRESENTATIONS.includes(rhythm as RhythmPresentation)) {
-    return planRhythmDuel(duel, rhythm as RhythmPresentation, random);
+  const [prefix = '', rhythm] = duel.context.split(':');
+  if (isRhythmFamily(prefix) && RHYTHM_PRESENTATIONS.includes(rhythm as RhythmPresentation)) {
+    return planRhythmDuel(duel, prefix, rhythm as RhythmPresentation, random);
   }
   const [family, presentation] = duel.context.split(':') as [FamilyId, Presentation];
   if (family === 'inv' || !FAMILIES[family]) {
@@ -318,7 +335,7 @@ export function blockBar(
   block: RhythmBlock,
   index: number,
   random: Random,
-  previous: { cells: readonly BinaryCell[]; midi: number } | null,
+  previous: { cells: readonly RhythmCell[]; midi: number } | null,
 ): RhythmBar {
   const cells = block.bars[index];
   if (!cells) throw new Error(`Mesure ${index} absente du bloc ${block.context}`);

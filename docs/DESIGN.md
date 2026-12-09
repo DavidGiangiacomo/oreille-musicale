@@ -1004,7 +1004,7 @@ Restent hors de l'appli le travail corporel (Dalcroze) et la lecture à l'instru
 
 Une **cellule** décrit un temps. En interne, le temps est découpé en 12 positions (multiple commun de 4 et de 3 : doubles croches comme triolets), qui valent chacune **attaque**, **son tenu** ou **silence**. Ce codage distingue ce que l'oreille distingue : une noire (une attaque, puis le son tenu) n'est pas une croche suivie d'un demi-soupir (le son s'arrête à mi-temps). Une note qui déborde sur le temps suivant (blanche, syncope) y laisse une cellule **tenue** : ce temps commence sans attaque, le son continue.
 
-Les codes disent la suite des figures : `q` noire, `e` croche, `s` double croche, `r` silence (sa durée complète le temps), `d` pointée, `t` tenue, `3` triolet. Les syllabes Takadimi nomment la place dans le temps : *ta* sur le temps, *di* au milieu, *ka* et *mi* entre les deux ; *ta ki da* pour une division en trois.
+Les codes disent la suite des figures : `q` noire, `e` croche, `s` double croche, `r` silence (sa durée complète le temps), `d` pointée, `t` tenue, `3` triolet. La tenue d'un temps de 6/8 s'écrit `dt` (tenue pointée), pour qu'un code dise à lui seul sa mesure. Les syllabes Takadimi nomment la place dans le temps : *ta* sur le temps, *di* au milieu, *ka* et *mi* entre les deux ; *ta ki da* pour une division en trois.
 
 **Binaire** (4/4 ; le temps est une noire). Colonnes du parcours :
 
@@ -1034,7 +1034,7 @@ Les colonnes 7, 11 et 12 n'opposent que des durées : une note tenue ou un silen
 | 3 | Croche, noire | `eq` | ta ki | noire, croche |
 | 4 | Soupir pointé | `dr` | — | noire pointée |
 | 5 | Croche pointée, double, croche (sicilienne) | `dese` | ta di da | trois croches |
-| 6 | Tenue | `t` | — | soupir pointé |
+| 6 | Tenue | `dt` | — | soupir pointé |
 
 La notation est calculée à partir des positions : figures groupées par temps, liaisons pour les notes qui débordent. Le feedback montre aussi la mesure écrite selon l'usage (une syncope s'écrit croche, noire, croche).
 
@@ -1060,9 +1060,9 @@ La dictée vient en premier : elle ne demande aucune technique nouvelle (boutons
 
 **Génération d'une mesure**
 
-1. **Mesure** : 4/4 en binaire, 6/8 en ternaire, une mesure par question ; 2/4, 3/4 et dictées de deux mesures au chapitre Expert.
+1. **Mesure** : 4/4 en binaire, 6/8 en ternaire (deux temps, chacun une noire pointée), une mesure par question ; 2/4, 3/4 et dictées de deux mesures au chapitre Expert.
 2. **Tempo** tiré à chaque question : 66 à 88 à la noire au tempo normal, 54 à 66 au tempo lent, 88 à 112 au rapide ; en 6/8, 44 à 60 à la noire pointée au tempo normal, et des plages proportionnelles en lent et en rapide. Le réglage de tempo et l'ajustement de la difficulté (§7.5) choisissent la plage.
-3. **Cellules** tirées temps par temps, avec les poids du §7.5. Règles : la cellule nouvelle au moins une fois par mesure en comparaison et en entraînement ; une tenue seulement après un temps qui finit sur un son, donc jamais au premier temps ; au moins deux attaques par mesure ; jamais deux fois la même mesure de suite.
+3. **Cellules** tirées temps par temps, avec les poids du §7.5. Règles : la cellule nouvelle au moins une fois par mesure en comparaison et en entraînement ; une tenue seulement après un temps qui finit sur un son, donc jamais au premier temps ; au moins deux attaques par mesure de 4/4, une par mesure de 6/8 ; jamais deux fois la même mesure de suite.
 4. **Son** : une seule note, tirée entre C4 et C5, au timbre choisi. Chaque note est coupée à 90 % de sa durée écrite, pour que les attaques répétées et les silences s'entendent ; les timbres tenus (cordes, son pur) font le mieux entendre les durées.
 5. **Métronome** : un clic synthétique bref, plus aigu sur le premier temps, nettement distinct de la note. Le décompte dure une mesure : 4 clics en 4/4 ; 6 croches en 6/8, accentuées sur 1 et 4, pour faire entendre la division en trois.
 6. **Mélodie** (`melody`) : notes d'une gamme majeure ou mineure, surtout par degrés conjoints, qui commencent et finissent sur la tonique, comme les mélodies modales (§6.5).
@@ -1131,11 +1131,11 @@ La pulsation est un savoir-faire moteur, pas un souvenir à rappeler : elle n'en
 - Rythme binaire est disponible dès le départ : il ne suppose aucune connaissance des hauteurs. Rythme ternaire se débloque à la colonne 3 de la ligne `click` en binaire. Aucun des deux n'est actif par défaut : on les ajoute depuis l'écran Parcours.
 - **Compétences** : `rhy:des:click`, `rh6:qe:count`, `rhy:ess:tap`.
 - **Une question, plusieurs réponses** : une mesure fait entendre plusieurs temps, chacun jugé pour sa propre compétence. Les compteurs des §7.3 et §8 (8 bonnes sur 10, 4 questions par réponse au test, 3 passages par compétence due, duels de 10 questions) comptent donc des **temps**, pas des mesures. Une révision pose 3 temps par cellule due, mêlés à quelques cellules acquises, et prend autant de mesures qu'il faut, la dernière complétée par des cellules acquises ; les mesures sont réarrangées pour rester jouables (§12.4).
-- **Phases** (§7.3) : en découverte, la nouvelle cellule alterne avec des noires (« noire, nouvelle, noire, nouvelle ») à des tempos différents, avec son nom, sa notation et ses syllabes ; puis elle alterne avec sa voisine. La comparaison fait entendre des mesures faites de ces deux cellules ; quand elles ne suffisent pas à faire une mesure jouable (tenue et soupir, tenue-croche et demi-soupir-croche), la noire s'y ajoute. Chaque mesure de comparaison et d'entraînement contient au moins une nouvelle cellule ; l'ajustement de l'entraînement (§7.5) joue sur le tempo. Le test reprend le plan des autres étapes, complété jusqu'à une mesure entière.
+- **Phases** (§7.3) : en découverte, la nouvelle cellule alterne avec des noires (« noire, nouvelle, noire, nouvelle » ; en 6/8, des noires pointées, sur deux mesures) à des tempos différents, avec son nom, sa notation et ses syllabes ; puis elle alterne avec sa voisine. La comparaison fait entendre des mesures faites de ces deux cellules ; quand elles ne suffisent pas à faire une mesure jouable (tenue et soupir, tenue-croche et demi-soupir-croche), la noire s'y ajoute. Chaque mesure de comparaison et d'entraînement contient au moins une nouvelle cellule ; l'ajustement de l'entraînement (§7.5) joue sur le tempo. Le test reprend le plan des autres étapes, complété jusqu'à une mesure entière.
 - **Note automatique** (§8.3) : le temps de réponse d'une mesure, de la fin de l'écoute à la validation, est réparti entre ses temps ; référence de départ : 2 s par temps.
-- **Matrice de confusion et duels** (§8.6) : par temps (cellule jouée → cellule répondue), les cellules rangées dans l'ordre des colonnes ; le partenaire d'un oubli est la cellule la plus proche dans cet ordre. Un duel fait entendre 3 mesures faites des deux cellules seulement ; quand elles ne suffisent pas à faire une mesure jouable, la noire s'y ajoute et le duel passe à 4 mesures, dont la moitié des temps en noires.
+- **Matrice de confusion et duels** (§8.6) : par temps (cellule jouée → cellule répondue), les cellules rangées dans l'ordre des colonnes ; le partenaire d'un oubli est la cellule la plus proche dans cet ordre. Un duel fait entendre 12 temps (3 mesures de 4/4, 6 de 6/8) faits des deux cellules seulement ; quand elles ne suffisent pas à faire une mesure jouable, la noire (en 6/8, la noire pointée) s'y ajoute et le duel passe à 16 temps, dont la moitié sur elle.
 - **Séance du jour** (§8.7) : les cellules dues s'y révisent en mesures, après les révisions des autres familles ; les duels de rythme s'y rangent avec les autres. Pour l'étape à travailler, le rythme alterne avec les autres parcours actifs : la séance prend celui des deux qu'on a pratiqué le moins récemment (les autres parcours à égalité). La série de pulsation (§12.6) viendra avant.
-- **Tests de positionnement** (§7.6) : paliers aux colonnes 1, 4, 7, 10 et 12 de chaque ligne en binaire, 1, 3 et 5 en ternaire. Un palier compte 3 mesures (12 temps), dont au moins 8 temps sur les cellules du palier ; il est réussi à 10 temps justes.
+- **Tests de positionnement** (§7.6) : paliers aux colonnes 1, 4, 7, 10 et 12 de chaque ligne en binaire, 1, 4 et 6 en ternaire. Un palier compte 12 temps (3 mesures de 4/4, 6 mesures de 6/8), dont au moins 8 temps sur les cellules du palier ; il est réussi à 10 temps justes.
 - **Chapitre Expert** : 2/4 et 3/4, dictées de deux mesures, échos enchaînés sans arrêt, écho sans métronome, timbres variés.
 
 ### 12.8 Technique
@@ -1176,7 +1176,7 @@ interface Attempt {
 Ordre proposé, du moins risqué au plus risqué :
 
 1. **Dictée binaire**, lignes `click` et `count` : métronome, génération des mesures, notation, réponses par temps. Réalisée : l'entraînement libre (carte « Dictée rythmique » de l'accueil, sur les cellules de son choix), le parcours Rythme binaire et le réglage des syllabes, puis les révisions, les duels, la séance du jour et le test de positionnement.
-2. **Ternaire** et ligne `melody`.
+2. **Ternaire** et ligne `melody`. Ternaire réalisé : les cellules et la mesure à 6/8 dans l'entraînement libre (choix de la mesure), le parcours Rythme ternaire (ouvert après l'étape 3 de Rythme avec métronome), ses révisions, duels, séance du jour et test de positionnement. Reste la ligne `melody`, dans les deux parcours.
 3. **Prototype des frappes**, puis **pulsation intérieure** et **écho tapé**.
 
 Prolongements possibles :

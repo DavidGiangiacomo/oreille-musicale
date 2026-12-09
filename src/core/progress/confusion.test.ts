@@ -205,6 +205,25 @@ describe('pendingDuels', () => {
     expect(pendingDuels([...confused, ...duel], new Map(), T0 + 2 * DAY)).toEqual([]);
   });
 
+  it('en 6/8, reconnaît un duel fait avec la noire pointée en plus', () => {
+    const rhythm = { family: 'rh6', presentation: 'click' };
+    const confused = Array.from({ length: 6 }, (_, i) =>
+      answer('dt', i < 3 ? 'dr' : 'dt', T0 + i * 1000, rhythm),
+    );
+    expect(pendingDuels(confused, new Map(), T0 + DAY)).toEqual([
+      { context: 'rh6:click', pair: ['dr', 'dt'], reason: 'confusion', errors: 3 },
+    ]);
+    const duel = Array.from({ length: 16 }, (_, i) =>
+      answer(['dq', 'dr', 'dq', 'dt'][i % 4]!, ['dq', 'dr', 'dq', 'dt'][i % 4]!, T0 + DAY + i, {
+        ...rhythm,
+        activity: 'duel',
+        sessionId: 'duel',
+        choices: ['dq', 'dr', 'dt'],
+      }),
+    );
+    expect(pendingDuels([...confused, ...duel], new Map(), T0 + 2 * DAY)).toEqual([]);
+  });
+
   it('programme un duel ciblé sur la cellule la plus proche après un oubli', () => {
     const reviews = new Map(
       ['q', 'ee', 'r', 'ssss'].map((cell) => {

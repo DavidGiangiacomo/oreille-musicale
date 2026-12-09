@@ -1,5 +1,6 @@
 // Déroulé d'une étape de rythme (docs/DESIGN.md §12.7) : les phases et les seuils des
-// autres étapes (§7.3), comptés en temps ; chaque question est une mesure de 4 temps.
+// autres étapes (§7.3), comptés en temps ; chaque question est une mesure (4 temps en
+// 4/4, 2 en 6/8).
 import type { StepDef, StepPhase } from '../curriculum';
 import type { RhythmPresentation, Tempo } from '../exercise/rendition';
 import { selectWithFocus, type AskedItem } from '../exercise/selection';
@@ -12,24 +13,25 @@ import {
   trainingDifficulty,
   type StepResult,
 } from '../session/step';
-import {
-  BEATS_PER_BAR,
-  createRhythmBar,
-  parseRhythmCompetence,
-  type BarResult,
-  type RhythmBar,
-} from './bar';
-import { sortCells, type BinaryCell } from './cells';
+import { createRhythmBar, parseRhythmCompetence, type BarResult, type RhythmBar } from './bar';
+import { sortCells, type RhythmCell } from './cells';
+import { isRhythmFamily, meterOfCells, METERS, type MeterDef } from './meter';
 import { barsFromBeats, playableChoices } from './plan';
 
 export type RhythmPhase = Exclude<StepPhase, 'discover'>;
 
 /** Mesure précédente : la suivante n'a ni les mêmes cellules dans le même ordre, ni la même note. */
-export type PreviousBar = { cells: readonly BinaryCell[]; midi: number } | null;
+export type PreviousBar = { cells: readonly RhythmCell[]; midi: number } | null;
 
 function presentationOf(step: StepDef): RhythmPresentation {
-  if (step.family !== 'rhy') throw new Error(`Étape sans rythme : ${step.id}`);
+  if (!isRhythmFamily(step.family)) throw new Error(`Étape sans rythme : ${step.id}`);
   return step.presentation as RhythmPresentation;
+}
+
+/** Mesure d'une étape de rythme. */
+export function stepMeter(step: StepDef): MeterDef {
+  if (!isRhythmFamily(step.family)) throw new Error(`Étape sans rythme : ${step.id}`);
+  return METERS[step.family];
 }
 
 /**
@@ -37,7 +39,7 @@ function presentationOf(step: StepDef): RhythmPresentation {
  * (ou d'une tenue-croche et d'un demi-soupir-croche) ne suffit pas à faire une
  * mesure jouable : la noire s'y ajoute.
  */
-export function rhythmChoices(step: StepDef, phase: RhythmPhase): BinaryCell[] {
+export function rhythmChoices(step: StepDef, phase: RhythmPhase): RhythmCell[] {
   return playableChoices(itemsFor(step, phase));
 }
 
@@ -68,19 +70,20 @@ export function beatResults(bar: RhythmBar, result: BarResult): StepResult[] {
  * nouvelles dans une part `share` des temps, et au moins une fois par mesure (§12.4).
  */
 function drawStepCells(
-  choices: readonly BinaryCell[],
-  fresh: readonly BinaryCell[],
+  choices: readonly RhythmCell[],
+  fresh: readonly RhythmCell[],
   share: number,
   history: readonly AskedItem<string>[],
   random: Random,
-): BinaryCell[] {
-  const drawn: BinaryCell[] = [];
-  for (let i = 0; i < BEATS_PER_BAR; i++) {
+): RhythmCell[] {
+  const drawn: RhythmCell[] = [];
+  const { beatsPerBar } = meterOfCells(choices);
+  for (let i = 0; i < beatsPerBar; i++) {
     const known = [...history, ...drawn.map((item) => ({ item, correct: null }))];
-    drawn.push(selectWithFocus(choices, fresh, share, known as AskedItem<BinaryCell>[], random));
+    drawn.push(selectWithFocus(choices, fresh, share, known as AskedItem<RhythmCell>[], random));
   }
   if (fresh.length > 0 && !drawn.some((cell) => fresh.includes(cell))) {
-    drawn[randomInt(random, 0, BEATS_PER_BAR - 1)] = pick(random, fresh);
+    drawn[randomInt(random, 0, beatsPerBar - 1)] = pick(random, fresh);
   }
   return drawn;
 }
@@ -95,7 +98,7 @@ export interface RhythmStepBarOptions {
   random: Random;
   previous: PreviousBar;
   /** En test : les cellules prévues pour cette mesure. */
-  planned?: readonly BinaryCell[];
+  planned?: readonly RhythmCell[];
 }
 
 /** Tentatives pour garder une cellule nouvelle quand la mesure tirée doit être réarrangée. */
@@ -116,14 +119,15 @@ export function nextRhythmBar(options: RhythmStepBarOptions): RhythmBar {
     if (!planned) throw new Error('Test : mesure prévue manquante');
     return createRhythmBar({ ...base, cells: planned });
   }
-  const fresh = step.newItems.filter((cell): cell is BinaryCell =>
-    choices.includes(cell as BinaryCell),
+  const fresh = step.newItems.filter((cell): cell is RhythmCell =>
+    choices.includes(cell as RhythmCell),
   );
   let bar: RhythmBar | null = null;
   for (let attempt = 0; attempt < FRESH_ATTEMPTS; attempt++) {
     bar = createRhythmBar({
       ...base,
       cells: drawStepCells(choices, fresh, FOCUS_SHARE[phase], history, random),
+      keep: fresh,
     });
     // Une mesure réarrangée (trop de silences) peut avoir perdu la cellule nouvelle.
     if (fresh.length === 0 || bar.cells.some((cell) => fresh.includes(cell))) return bar;
@@ -135,10 +139,11 @@ export function nextRhythmBar(options: RhythmStepBarOptions): RhythmBar {
  * Plan du test, mesure par mesure : le plan des autres étapes (4 temps par cellule,
  * entre 12 et 30, ≈ 30 % sur les nouvelles), complété jusqu'à une mesure entière.
  */
-export function createRhythmTestPlan(step: StepDef, random: Random): BinaryCell[][] {
+export function createRhythmTestPlan(step: StepDef, random: Random): RhythmCell[][] {
   const beats = sortCells(step.items);
-  const plan = createTestPlan(step, random) as BinaryCell[];
-  const length = Math.ceil(testLength(step) / BEATS_PER_BAR) * BEATS_PER_BAR;
+  const plan = createTestPlan(step, random) as RhythmCell[];
+  const { beatsPerBar } = stepMeter(step);
+  const length = Math.ceil(testLength(step) / beatsPerBar) * beatsPerBar;
   while (plan.length < length) plan.push(pick(random, beats));
   return barsFromBeats(plan);
 }
@@ -147,22 +152,47 @@ export function createRhythmTestPlan(step: StepDef, random: Random): BinaryCell[
 export const DISCOVERY_TEMPOS: readonly Tempo[] = ['slow', 'normal', 'fast'];
 
 /**
+ * Cellules d'un exemple de découverte : la noire (la noire pointée en 6/8), la
+ * cellule, la noire, puis la cellule ou sa voisine. Quatre temps : une mesure en 4/4,
+ * deux en 6/8.
+ */
+export function discoveryCells(
+  step: StepDef,
+  cell: RhythmCell,
+  neighbor: RhythmCell = cell,
+): RhythmCell[] {
+  const { pulse } = stepMeter(step);
+  return [pulse, cell, pulse, neighbor];
+}
+
+function discoveryBar(
+  step: StepDef,
+  cells: RhythmCell[],
+  tempo: Tempo,
+  random: Random,
+  previous: PreviousBar,
+): RhythmBar {
+  return createRhythmBar({
+    cells,
+    choices: sortCells(cells),
+    presentation: presentationOf(step),
+    tempo,
+    random,
+    previous,
+    fixedOrder: true,
+    bars: cells.length / stepMeter(step).beatsPerBar,
+  });
+}
+
+/**
  * Découverte (§12.7) : la nouvelle cellule alterne avec des noires (« noire,
  * nouvelle, noire, nouvelle »), à des tempos différents.
  */
-export function discoveryBars(step: StepDef, cell: BinaryCell, random: Random): RhythmBar[] {
-  const cells: BinaryCell[] = ['q', cell, 'q', cell];
+export function discoveryBars(step: StepDef, cell: RhythmCell, random: Random): RhythmBar[] {
+  const cells = discoveryCells(step, cell);
   let previous: PreviousBar = null;
   return DISCOVERY_TEMPOS.map((tempo) => {
-    const bar = createRhythmBar({
-      cells,
-      choices: sortCells(cells),
-      presentation: presentationOf(step),
-      tempo,
-      random,
-      previous,
-      fixedOrder: true,
-    });
+    const bar = discoveryBar(step, cells, tempo, random, previous);
     previous = { cells: bar.cells, midi: bar.midi };
     return bar;
   });
@@ -171,17 +201,9 @@ export function discoveryBars(step: StepDef, cell: BinaryCell, random: Random): 
 /** Découverte : la nouvelle cellule puis sa voisine, chacune après une noire. */
 export function comparisonBar(
   step: StepDef,
-  cell: BinaryCell,
-  neighbor: BinaryCell,
+  cell: RhythmCell,
+  neighbor: RhythmCell,
   random: Random,
 ): RhythmBar {
-  const cells: BinaryCell[] = ['q', cell, 'q', neighbor];
-  return createRhythmBar({
-    cells,
-    choices: sortCells(cells),
-    presentation: presentationOf(step),
-    tempo: 'normal',
-    random,
-    fixedOrder: true,
-  });
+  return discoveryBar(step, discoveryCells(step, cell, neighbor), 'normal', random, null);
 }

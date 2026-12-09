@@ -1,5 +1,6 @@
 import { getTrack, type StepDef, type StepPhase } from '../../core/curriculum';
 import type { StepStatus } from '../../core/progress/projection';
+import { isRhythmFamily } from '../../core/rhythm/meter';
 import { parseInversionItem } from '../../core/exercise/chordQuestion';
 import type { ChordQuality } from '../../core/theory';
 import { answerLabel, answersList, chordName, itemName, itemShort } from '../items';
@@ -81,7 +82,7 @@ export function stepSubtitle(step: StepDef): string {
       ? `Révision : ${newItemsLabel(step).toLowerCase()}`
       : `Nouveau : ${newItemsLabel(step)}`;
   }
-  if (step.family === 'rhy') {
+  if (isRhythmFamily(step.family)) {
     return `${step.column === 1 ? 'Premières cellules' : 'Nouveau'} : ${newItemsLabel(step)}`;
   }
   const prefix = step.column === 1 ? 'Premiers repères' : 'Nouveau';

@@ -12,9 +12,9 @@ import {
   type BarResult,
   type RhythmBar,
 } from '../../core/rhythm/bar';
-import type { BinaryCell } from '../../core/rhythm/cells';
+import type { RhythmCell } from '../../core/rhythm/cells';
 import { planDailySession, type DailyPlan } from '../../core/session/daily';
-import { blockBar, blockLength, blockQuestion } from '../../core/session/review';
+import { blockBar, blockLength, blockQuestion, isRhythmBlock } from '../../core/session/review';
 import { evaluateAnswer, type AnswerMetrics, type QuestionResult } from '../../core/session/series';
 import { projectReviews } from '../../core/srs';
 import { ProgressBar, SaveFailedAlert, ScreenHeader } from '../components/ScreenParts';
@@ -69,7 +69,7 @@ function itemAt(
 ): Current {
   const block = plan.blocks[blockIndex];
   if (!block) throw new Error(`Bloc ${blockIndex} absent du plan`);
-  if (block.family === 'rhy') {
+  if (isRhythmBlock(block)) {
     const last =
       previous?.kind === 'bar' ? { cells: previous.bar.cells, midi: previous.bar.midi } : null;
     return {
@@ -153,7 +153,7 @@ function DailyRun({ data }: { data: JournalData }) {
     });
   }
 
-  function answerBar(answers: BinaryCell[], metrics: BarMetrics) {
+  function answerBar(answers: RhythmCell[], metrics: BarMetrics) {
     if (current?.kind !== 'bar' || current.result) return;
     const result = evaluateBar(current.bar, answers, metrics);
     setCurrent({ ...current, result });

@@ -3,17 +3,19 @@ import { describe, expect, it } from 'vitest';
 import type { NoteEvent, RhythmPresentation, Tempo } from '../exercise/rendition';
 import { createRandom } from '../random';
 import { midiOf } from '../theory';
-import { BINARY_CELLS, slotsOf, startsWithAttack, type BinaryCell } from './cells';
+import { BINARY_CELLS, slotsOf, startsWithAttack, TERNARY_CELLS, type RhythmCell } from './cells';
 import {
   arrangeBar,
   barEvents,
-  BPM_RANGES,
   createRhythmBar,
   evaluateBar,
   isPlayableBar,
+  parseRhythmCompetence,
+  rhythmCompetenceId,
   RHYTHM_NOTES,
   SOUNDING_SHARE,
 } from './bar';
+import { METERS } from './meter';
 
 const notes = (events: readonly NoteEvent[]) => events.filter((e) => e.instrument !== 'click');
 const clicks = (events: readonly NoteEvent[]) => events.filter((e) => e.instrument === 'click');
@@ -41,13 +43,39 @@ describe('isPlayableBar', () => {
     expect(isPlayableBar(['re', 'r', 'r', 'r'])).toBe(false);
     expect(isPlayableBar(['re', 're', 'r', 'r'])).toBe(true);
   });
+
+  it('en 6/8, une seule note attaquée suffit', () => {
+    expect(isPlayableBar(['dq', 'dt'])).toBe(true);
+    expect(isPlayableBar(['dq', 'dr'])).toBe(true);
+    expect(isPlayableBar(['dr', 'dr'])).toBe(false);
+    expect(isPlayableBar(['dr', 'dt'])).toBe(false);
+    expect(isPlayableBar(['dt', 'eee'])).toBe(false);
+    // Deux mesures : une attaque par mesure.
+    expect(isPlayableBar(['dq', 'dt', 'dq', 'dr'])).toBe(true);
+    expect(isPlayableBar(['dq', 'dt', 'dt', 'dr'])).toBe(false);
+  });
+});
+
+describe('compétences de rythme', () => {
+  it('portent la mesure de leur cellule', () => {
+    expect(rhythmCompetenceId('des', 'click')).toBe('rhy:des:click');
+    expect(rhythmCompetenceId('dese', 'count')).toBe('rh6:dese:count');
+    expect(parseRhythmCompetence('rh6:dt:click')).toEqual({
+      family: 'rh6',
+      cell: 'dt',
+      presentation: 'click',
+    });
+    expect(parseRhythmCompetence('rhy:dt:click')).toBeNull();
+    expect(parseRhythmCompetence('rh6:t:click')).toBeNull();
+    expect(parseRhythmCompetence('rh6:dq:melody')).toBeNull();
+  });
 });
 
 describe('arrangeBar', () => {
   it('garde les cellules tirées quand un ordre jouable existe', () => {
     fc.assert(
       fc.property(fc.integer(), (seed) => {
-        const cells: BinaryCell[] = ['t', 'q', 'r', 'ee'];
+        const cells: RhythmCell[] = ['t', 'q', 'r', 'ee'];
         const arranged = arrangeBar(cells, { random: createRandom(seed), choices: cells });
         expect(isPlayableBar(arranged)).toBe(true);
         expect([...arranged].sort()).toEqual([...cells].sort());
@@ -58,7 +86,7 @@ describe('arrangeBar', () => {
   it('ne reprend pas la mesure précédente quand c’est possible', () => {
     fc.assert(
       fc.property(fc.integer(), (seed) => {
-        const previous: BinaryCell[] = ['q', 'q', 'q', 'q'];
+        const previous: RhythmCell[] = ['q', 'q', 'q', 'q'];
         const arranged = arrangeBar(previous, {
           random: createRandom(seed),
           choices: ['q', 'ee'],
@@ -66,6 +94,20 @@ describe('arrangeBar', () => {
         });
         expect(arranged).not.toEqual(previous);
         expect(arranged.filter((cell) => cell === 'ee')).toHaveLength(1);
+      }),
+    );
+  });
+
+  it('garde de préférence les cellules à garder', () => {
+    fc.assert(
+      fc.property(fc.integer(), (seed) => {
+        const arranged = arrangeBar(['dr', 'dt'], {
+          random: createRandom(seed),
+          choices: ['dq', 'dr', 'dt'],
+          previous: ['dq', 'dt'],
+          keep: ['dt'],
+        });
+        expect(arranged).toEqual(['dq', 'dt']);
       }),
     );
   });
@@ -102,6 +144,34 @@ describe('barEvents', () => {
       [5.5, 0.45, 67],
       [7, 0.675, 67],
       [7.75, 0.225, 67],
+    ]);
+  });
+
+  it('en 6/8 : décompte de six croches accentuées sur 1 et 4, deux temps par mesure', () => {
+    const { events, barStart, barEnd } = barEvents({
+      cells: ['qe', 'dese'],
+      bpm: 60,
+      midi: 67,
+      presentation: 'click',
+    });
+    expect(barStart).toBe(2);
+    expect(barEnd).toBe(4);
+    const countIn = clicks(events).filter((e) => e.start < barStart);
+    expect(countIn.map((e) => round(e.start * 3))).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(countIn.map((e) => e.midi)).toEqual([96, 89, 89, 96, 89, 89]);
+    // Avec le métronome : un clic par temps, à la noire pointée.
+    expect(
+      clicks(events)
+        .filter((e) => e.start >= barStart)
+        .map((e) => e.start),
+    ).toEqual([2, 3]);
+    // Noire (2/3 de temps), croche ; croche pointée, double, croche.
+    expect(notes(events).map((e) => [round(e.start), round(e.duration / SOUNDING_SHARE)])).toEqual([
+      [2, 0.667],
+      [2.667, 0.333],
+      [3, 0.5],
+      [3.5, 0.167],
+      [3.667, 0.333],
     ]);
   });
 
@@ -165,7 +235,7 @@ describe('createRhythmBar', () => {
           expect(isPlayableBar(bar.cells)).toBe(true);
           expect(bar.cells.every((cell) => bar.choices.includes(cell))).toBe(true);
           expect(bar.competenceIds).toEqual(bar.cells.map((cell) => `rhy:${cell}:${presentation}`));
-          const [low, high] = BPM_RANGES[tempo];
+          const [low, high] = METERS.rhy.bpmRanges[tempo];
           expect(bar.bpm).toBeGreaterThanOrEqual(low);
           expect(bar.bpm).toBeLessThanOrEqual(high);
           expect(bar.midi).toBe(midiOf(bar.note));
@@ -192,9 +262,36 @@ describe('createRhythmBar', () => {
     );
   });
 
+  it('6/8 : deux temps, tempo à la noire pointée, compétences « rh6 »', () => {
+    fc.assert(
+      fc.property(
+        fc.integer(),
+        fc.array(fc.constantFrom(...TERNARY_CELLS), { minLength: 2, maxLength: 2 }),
+        fc.constantFrom<Tempo>('slow', 'normal', 'fast'),
+        (seed, cells, tempo) => {
+          const bar = createRhythmBar({
+            cells,
+            choices: [...TERNARY_CELLS],
+            presentation: 'count',
+            tempo,
+            random: createRandom(seed),
+          });
+          expect(bar.cells).toHaveLength(2);
+          expect(isPlayableBar(bar.cells)).toBe(true);
+          expect(bar).toMatchObject({ family: 'rh6', meter: '6/8', bars: 1 });
+          expect(bar.competenceIds).toEqual(bar.cells.map((cell) => `rh6:${cell}:count`));
+          const [low, high] = METERS.rh6.bpmRanges[tempo];
+          expect(bar.bpm).toBeGreaterThanOrEqual(low);
+          expect(bar.bpm).toBeLessThanOrEqual(high);
+          expect(bar.barStart).toBeCloseTo((2 * 60) / bar.bpm);
+        },
+      ),
+    );
+  });
+
   it('refuse une cellule hors des choix ou une mesure qui n’a pas 4 temps', () => {
     const base = {
-      choices: ['q', 'ee'] as BinaryCell[],
+      choices: ['q', 'ee'] as RhythmCell[],
       presentation: 'click' as const,
       tempo: 'normal' as const,
       random: createRandom(1),

@@ -1,7 +1,14 @@
 // Notation d'une cellule (docs/DESIGN.md §12.2), calculée à partir de ses positions :
 // chaque attaque ouvre une note qui dure tant que le son est tenu, chaque suite de
 // silences devient un silence. L'interface dessine ensuite ces figures.
-import { CELLS, POSITIONS_PER_BEAT, slotsOf, type BinaryCell, type Slot } from './cells';
+import {
+  CELLS,
+  isTernaryCell,
+  POSITIONS_PER_BEAT,
+  slotsOf,
+  type RhythmCell,
+  type Slot,
+} from './cells';
 
 export type FigureValue = 'quarter' | 'eighth' | 'sixteenth';
 
@@ -19,23 +26,34 @@ export interface Figure {
   tied: boolean;
 }
 
-const SHAPES: Readonly<Record<number, { value: FigureValue; dotted: boolean; triplet: boolean }>> =
-  {
-    12: { value: 'quarter', dotted: false, triplet: false },
-    9: { value: 'eighth', dotted: true, triplet: false },
-    6: { value: 'eighth', dotted: false, triplet: false },
-    4: { value: 'eighth', dotted: false, triplet: true },
-    3: { value: 'sixteenth', dotted: false, triplet: false },
-  };
+type Shape = { value: FigureValue; dotted: boolean; triplet: boolean };
 
-function shapeOf(length: number, cell: BinaryCell) {
-  const shape = SHAPES[length];
+/** Figures selon leur durée en positions, quand le temps est une noire (4/4). */
+const BINARY_SHAPES: Readonly<Record<number, Shape>> = {
+  12: { value: 'quarter', dotted: false, triplet: false },
+  9: { value: 'eighth', dotted: true, triplet: false },
+  6: { value: 'eighth', dotted: false, triplet: false },
+  4: { value: 'eighth', dotted: false, triplet: true },
+  3: { value: 'sixteenth', dotted: false, triplet: false },
+};
+
+/** Quand le temps est une noire pointée (6/8) : une croche vaut 4 positions. */
+const TERNARY_SHAPES: Readonly<Record<number, Shape>> = {
+  12: { value: 'quarter', dotted: true, triplet: false },
+  8: { value: 'quarter', dotted: false, triplet: false },
+  6: { value: 'eighth', dotted: true, triplet: false },
+  4: { value: 'eighth', dotted: false, triplet: false },
+  2: { value: 'sixteenth', dotted: false, triplet: false },
+};
+
+function shapeOf(length: number, cell: RhythmCell): Shape {
+  const shape = (isTernaryCell(cell) ? TERNARY_SHAPES : BINARY_SHAPES)[length];
   if (!shape) throw new Error(`Durée de ${length} positions impossible à écrire (${cell})`);
   return shape;
 }
 
 /** Figures d'une cellule, de gauche à droite. */
-export function figuresOf(cell: BinaryCell): Figure[] {
+export function figuresOf(cell: RhythmCell): Figure[] {
   const slots = slotsOf(cell);
   const figures: Figure[] = [];
   let start = 0;
@@ -69,6 +87,6 @@ export function slotsFromFigures(figures: readonly Figure[]): Slot[] {
 }
 
 /** Nom d'une cellule pour les lecteurs d'écran : « Croche pointée, double croche ». */
-export function cellLabel(cell: BinaryCell): string {
+export function cellLabel(cell: RhythmCell): string {
   return CELLS[cell].name;
 }

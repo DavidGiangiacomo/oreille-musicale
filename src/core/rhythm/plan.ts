@@ -2,30 +2,38 @@
 // comptés à l'avance, regroupés en mesures jouables (docs/DESIGN.md §12.7).
 import { arrange } from '../session/plan';
 import { pick, type Random } from '../random';
-import { attackCount, BEATS_PER_BAR, canArrangeBar } from './bar';
-import { sortCells, type BinaryCell } from './cells';
+import { attackCount, canArrangeBar } from './bar';
+import { sortCells, type RhythmCell } from './cells';
+import { meterOfCells } from './meter';
 import { canPlayCells } from './series';
 
 /**
- * Cellules proposées pour des cellules à faire entendre : la noire s'y ajoute quand
- * elles ne suffisent pas à faire une mesure jouable où chacune figure (tenue et
- * soupir, ou tenue-croche et croche-demi-soupir, par exemple).
+ * Cellules proposées pour des cellules à faire entendre : la noire (la noire pointée
+ * en 6/8) s'y ajoute quand l'une d'elles ne trouve, parmi les autres, aucune voisine
+ * avec qui faire une mesure jouable (tenue et soupir, ou tenue-croche et
+ * croche-demi-soupir, par exemple).
  */
-export function playableChoices(cells: Iterable<string>): BinaryCell[] {
+export function playableChoices(cells: Iterable<string>): RhythmCell[] {
   const sorted = sortCells(cells);
-  const sample = Array.from({ length: BEATS_PER_BAR }, (_, i) => sorted[i % sorted.length]);
-  const playable = canPlayCells(sorted) && canArrangeBar(sample as BinaryCell[]);
-  return playable ? sorted : sortCells([...sorted, 'q']);
+  const { beatsPerBar, pulse } = meterOfCells(sorted);
+  // La cellule et une voisine, en alternance sur toute la mesure.
+  const fits = (cell: RhythmCell) =>
+    sorted.some((other) =>
+      canArrangeBar(Array.from({ length: beatsPerBar }, (_, i) => (i % 2 === 0 ? cell : other))),
+    );
+  const playable = canPlayCells(sorted) && sorted.every(fits);
+  return playable ? sorted : sortCells([...sorted, pulse]);
 }
 
 /** Complète un décompte de temps jusqu'à une mesure entière, avec les cellules de `fillers`. */
 export function padToBars(
-  counts: Map<BinaryCell, number>,
-  fillers: readonly BinaryCell[],
+  counts: Map<RhythmCell, number>,
+  fillers: readonly RhythmCell[],
   random: Random,
 ): void {
+  const { beatsPerBar } = meterOfCells(fillers);
   const total = [...counts.values()].reduce((sum, count) => sum + count, 0);
-  const missing = (BEATS_PER_BAR - (total % BEATS_PER_BAR)) % BEATS_PER_BAR;
+  const missing = (beatsPerBar - (total % beatsPerBar)) % beatsPerBar;
   for (let i = 0; i < missing; i++) {
     const cell = pick(random, fillers);
     counts.set(cell, (counts.get(cell) ?? 0) + 1);
@@ -37,17 +45,17 @@ export function padToBars(
  * préférence un échange qui la rend jouable sans défaire une mesure déjà réparée,
  * sinon un échange qui lui donne plus de notes attaquées. Faux si rien n'aide.
  */
-function improveBar(bars: BinaryCell[][], index: number): boolean {
-  const bar = bars[index] as BinaryCell[];
+function improveBar(bars: RhythmCell[][], index: number): boolean {
+  const bar = bars[index] as RhythmCell[];
   const attacks = attackCount(bar);
   let fallback: (() => void) | null = null;
   for (let i = 0; i < bar.length; i++) {
     for (let other = 0; other < bars.length; other++) {
       if (other === index) continue;
-      const target = bars[other] as BinaryCell[];
+      const target = bars[other] as RhythmCell[];
       for (let j = 0; j < target.length; j++) {
-        const mine = bar[i] as BinaryCell;
-        const theirs = target[j] as BinaryCell;
+        const mine = bar[i] as RhythmCell;
+        const theirs = target[j] as RhythmCell;
         if (mine === theirs) continue;
         bar[i] = theirs;
         target[j] = mine;
@@ -71,21 +79,22 @@ function improveBar(bars: BinaryCell[][], index: number): boolean {
 }
 
 /**
- * Regroupe des temps (en nombre multiple de 4) en mesures, dans l'ordre. Une mesure qui
+ * Regroupe des temps (autant que de mesures entières) en mesures, dans l'ordre. Une mesure qui
  * ne peut pas se jouer (trop de silences, une tenue sans note à prolonger) échange des
  * cellules avec d'autres mesures ; si rien n'y fait, elle sera réarrangée à l'écoute
  * (§12.4).
  */
-export function barsFromBeats(beats: readonly BinaryCell[]): BinaryCell[][] {
-  if (beats.length % BEATS_PER_BAR !== 0) {
-    throw new Error(`${beats.length} temps ne font pas des mesures entières`);
+export function barsFromBeats(beats: readonly RhythmCell[]): RhythmCell[][] {
+  const { beatsPerBar, signature } = meterOfCells(beats);
+  if (beats.length % beatsPerBar !== 0) {
+    throw new Error(`${beats.length} temps ne font pas des mesures entières en ${signature}`);
   }
-  const bars: BinaryCell[][] = [];
-  for (let i = 0; i < beats.length; i += BEATS_PER_BAR) {
-    bars.push(beats.slice(i, i + BEATS_PER_BAR));
+  const bars: RhythmCell[][] = [];
+  for (let i = 0; i < beats.length; i += beatsPerBar) {
+    bars.push(beats.slice(i, i + beatsPerBar));
   }
   bars.forEach((bar, index) => {
-    for (let round = 0; round < BEATS_PER_BAR && !canArrangeBar(bar); round++) {
+    for (let round = 0; round < beatsPerBar && !canArrangeBar(bar); round++) {
       if (!improveBar(bars, index)) break;
     }
   });
@@ -93,6 +102,6 @@ export function barsFromBeats(beats: readonly BinaryCell[]): BinaryCell[][] {
 }
 
 /** Mesures d'une suite planifiée : temps mêlés (2 fois la même cellule d'affilée au plus), puis regroupés. */
-export function planBars(counts: Map<BinaryCell, number>, random: Random): BinaryCell[][] {
+export function planBars(counts: Map<RhythmCell, number>, random: Random): RhythmCell[][] {
   return barsFromBeats(arrange(counts, random, 2));
 }

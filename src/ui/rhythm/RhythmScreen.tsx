@@ -4,7 +4,8 @@ import { CURRICULUM_VERSION } from '../../core/curriculum';
 import type { SessionRecord } from '../../core/journal';
 import { createRandom } from '../../core/random';
 import type { BarMetrics } from '../../core/rhythm/bar';
-import { CELLS, type BinaryCell } from '../../core/rhythm/cells';
+import { CELLS, type RhythmCell } from '../../core/rhythm/cells';
+import { meterOfCells } from '../../core/rhythm/meter';
 import { attemptsFromBar } from '../../core/rhythm/attempts';
 import {
   advanceRhythm,
@@ -71,7 +72,7 @@ function RhythmRun({ config, onRestart }: { config: RhythmSeriesConfig; onRestar
   const isLast = position >= state.config.length;
   const answeredCount = state.entries.filter((entry) => entry.result !== null).length;
 
-  function answer(answers: BinaryCell[], metrics: BarMetrics) {
+  function answer(answers: RhythmCell[], metrics: BarMetrics) {
     if (state.status !== 'asking') return;
     const answered = answerRhythm(state, answers, metrics);
     setState(answered);
@@ -103,7 +104,7 @@ function RhythmRun({ config, onRestart }: { config: RhythmSeriesConfig; onRestar
       <ScreenHeader
         backTo="/"
         backLabel="Accueil"
-        title={rhythmTitle(state.config.presentation)}
+        title={rhythmTitle(state.config.presentation, meterOfCells(state.config.cells).family)}
         aside={`Mesure ${position} / ${state.config.length}`}
       />
       <ProgressBar
@@ -148,7 +149,9 @@ function RhythmSummaryView({
   return (
     <main className="mx-auto flex max-w-xl flex-col gap-6 px-4 py-8">
       <header className="flex flex-col gap-1">
-        <p className={muted}>{rhythmTitle(state.config.presentation)}</p>
+        <p className={muted}>
+          {rhythmTitle(state.config.presentation, meterOfCells(state.config.cells).family)}
+        </p>
         <h1 className="text-3xl font-bold">Série terminée</h1>
       </header>
 

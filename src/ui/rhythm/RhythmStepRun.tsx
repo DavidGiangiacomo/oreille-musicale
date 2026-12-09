@@ -7,18 +7,18 @@ import type { Attempt, ProgressEvent, SessionRecord } from '../../core/journal';
 import { createRandom } from '../../core/random';
 import { attemptsFromBar } from '../../core/rhythm/attempts';
 import {
-  BEATS_PER_BAR,
   evaluateBar,
   type BarMetrics,
   type BarResult,
   type RhythmBar,
 } from '../../core/rhythm/bar';
-import type { BinaryCell } from '../../core/rhythm/cells';
+import type { RhythmCell } from '../../core/rhythm/cells';
 import {
   askedBeats,
   beatResults,
   createRhythmTestPlan,
   nextRhythmBar,
+  stepMeter,
   type PreviousBar,
   type RhythmPhase,
 } from '../../core/rhythm/step';
@@ -59,13 +59,13 @@ type Stage =
       /** Temps de la phase en cours (depuis son dernier début). */
       phaseResults: StepResult[];
       /** Plan du test, mesure par mesure, ou null. */
-      plan: BinaryCell[][] | null;
+      plan: RhythmCell[][] | null;
       notice: string | null;
     }
   | { kind: 'result'; evaluation: TestEvaluation };
 
 /**
- * Étape du parcours Rythme binaire (§12.7) : les phases des autres étapes, mais chaque
+ * Étape d'un parcours de rythme (§12.7) : les phases des autres étapes, mais chaque
  * question est une mesure de dictée, jugée temps par temps.
  */
 export function RhythmStepRun({
@@ -93,11 +93,12 @@ export function RhythmStepRun({
   const writer = useJournalWriter(session);
   const [history, setHistory] = useState<AskedItem<string>[]>(() => askedBeats(initial.attempts));
   const [opened, setOpened] = useState(() => initial.events.length > 0);
+  const { beatsPerBar } = stepMeter(step);
 
   function barStage(
     phase: RhythmPhase,
     phaseResults: StepResult[],
-    plan: BinaryCell[][] | null,
+    plan: RhythmCell[][] | null,
     previous: PreviousBar,
     notice: string | null,
   ): Stage {
@@ -108,12 +109,12 @@ export function RhythmStepRun({
       phaseResults,
       random,
       previous,
-      ...(plan ? { planned: plan[phaseResults.length / BEATS_PER_BAR] } : {}),
+      ...(plan ? { planned: plan[phaseResults.length / beatsPerBar] } : {}),
     });
     return {
       kind: 'bars',
       phase,
-      index: phaseResults.length / BEATS_PER_BAR,
+      index: phaseResults.length / beatsPerBar,
       bar,
       result: null,
       phaseResults,
@@ -161,7 +162,7 @@ export function RhythmStepRun({
     setStage(barStage(phase, [], plan, previousBar(), notice));
   }
 
-  function answer(answers: BinaryCell[], metrics: BarMetrics) {
+  function answer(answers: RhythmCell[], metrics: BarMetrics) {
     if (stage.kind !== 'bars' || stage.result) return;
     const { bar, phase } = stage;
     const result = evaluateBar(bar, answers, metrics);
@@ -205,7 +206,7 @@ export function RhythmStepRun({
       startPhase('train', 'Comparaison terminée : toutes les cellules de l’étape sont proposées.');
       return;
     }
-    if (phase === 'test' && plan && phaseResults.length >= plan.length * BEATS_PER_BAR) {
+    if (phase === 'test' && plan && phaseResults.length >= plan.length * beatsPerBar) {
       finishTest(phaseResults);
       return;
     }
@@ -221,7 +222,7 @@ export function RhythmStepRun({
     stage.kind === 'discover' ? 'discover' : stage.kind === 'bars' ? stage.phase : null;
   const canSkipToTest =
     stage.kind === 'discover' || (stage.kind === 'bars' && stage.phase === 'contrast');
-  const barsDone = stage.kind === 'bars' ? stage.phaseResults.length / BEATS_PER_BAR : 0;
+  const barsDone = stage.kind === 'bars' ? stage.phaseResults.length / beatsPerBar : 0;
   const lastTestBar = stage.kind === 'bars' && stage.plan !== null && barsDone >= stage.plan.length;
 
   return (

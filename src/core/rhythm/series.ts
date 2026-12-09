@@ -3,9 +3,9 @@
 import type { RhythmPresentation, Tempo } from '../exercise/rendition';
 import { selectNextItem, type AskedItem } from '../exercise/selection';
 import type { Random } from '../random';
-import { sortCells, startsWithAttack, type BinaryCell } from './cells';
+import { sortCells, startsWithAttack, type RhythmCell } from './cells';
+import { meterOfCell, meterOfCells } from './meter';
 import {
-  BEATS_PER_BAR,
   createRhythmBar,
   evaluateBar,
   type BarMetrics,
@@ -15,7 +15,7 @@ import {
 
 export interface RhythmSeriesConfig {
   /** Cellules proposées (au moins deux, dont une qui commence par une attaque). */
-  cells: BinaryCell[];
+  cells: RhythmCell[];
   presentation: RhythmPresentation;
   /** Nombre de mesures. */
   length: number;
@@ -35,19 +35,27 @@ export interface RhythmSeriesState {
   status: 'asking' | 'feedback' | 'finished';
 }
 
-/** Une série est possible avec au moins deux cellules, dont une qui commence par une attaque. */
-export function canPlayCells(cells: readonly BinaryCell[]): boolean {
-  return new Set(cells).size >= 2 && cells.some(startsWithAttack);
+/**
+ * Une série est possible avec au moins deux cellules d'une même mesure, dont une qui
+ * commence par une attaque.
+ */
+export function canPlayCells(cells: readonly RhythmCell[]): boolean {
+  const [first] = cells;
+  if (first === undefined || new Set(cells).size < 2 || !cells.some(startsWithAttack)) return false;
+  const meter = meterOfCell(first);
+  return cells.every((cell) => meterOfCell(cell) === meter);
 }
 
 export function createRhythmSeriesConfig(
-  cells: readonly BinaryCell[],
+  cells: readonly RhythmCell[],
   presentation: RhythmPresentation,
   overrides: Partial<Pick<RhythmSeriesConfig, 'length' | 'tempo'>> = {},
 ): RhythmSeriesConfig {
   const sorted = sortCells(cells);
   if (!canPlayCells(sorted)) {
-    throw new Error('Une série demande deux cellules, dont une qui commence par une attaque');
+    throw new Error(
+      'Une série demande deux cellules d’une même mesure, dont une qui commence par une attaque',
+    );
   }
   const length = overrides.length ?? DEFAULT_RHYTHM_SERIES_LENGTH;
   if (!Number.isInteger(length) || length < 1) throw new Error(`Longueur invalide : ${length}`);
@@ -55,7 +63,7 @@ export function createRhythmSeriesConfig(
 }
 
 /** Temps déjà entendus, dans l'ordre, avec leur réussite (null tant que sans réponse). */
-export function beatHistory(entries: readonly RhythmEntry[]): AskedItem<BinaryCell>[] {
+export function beatHistory(entries: readonly RhythmEntry[]): AskedItem<RhythmCell>[] {
   return entries.flatMap(({ bar, result }) =>
     bar.cells.map((item, i) => ({ item, correct: result ? (result.correct[i] ?? null) : null })),
   );
@@ -66,12 +74,13 @@ export function beatHistory(entries: readonly RhythmEntry[]): AskedItem<BinaryCe
  * les cellules souvent ratées ou pas entendues depuis longtemps reviennent plus.
  */
 export function drawCells(
-  cells: readonly BinaryCell[],
-  history: readonly AskedItem<BinaryCell>[],
+  cells: readonly RhythmCell[],
+  history: readonly AskedItem<RhythmCell>[],
   random: Random,
-): BinaryCell[] {
-  const drawn: BinaryCell[] = [];
-  for (let i = 0; i < BEATS_PER_BAR; i++) {
+): RhythmCell[] {
+  const drawn: RhythmCell[] = [];
+  const { beatsPerBar } = meterOfCells(cells);
+  for (let i = 0; i < beatsPerBar; i++) {
     const known = [...history, ...drawn.map((item) => ({ item, correct: null }))];
     drawn.push(selectNextItem(cells, known, random));
   }
@@ -108,7 +117,7 @@ export function currentRhythmEntry(state: RhythmSeriesState): RhythmEntry {
 /** Enregistre la réponse à la mesure en cours et passe au feedback. */
 export function answerRhythm(
   state: RhythmSeriesState,
-  answers: readonly BinaryCell[],
+  answers: readonly RhythmCell[],
   metrics: BarMetrics,
 ): RhythmSeriesState {
   if (state.status !== 'asking') throw new Error('Aucune mesure en attente de réponse');
@@ -133,7 +142,7 @@ export function advanceRhythm(state: RhythmSeriesState, random: Random): RhythmS
 }
 
 export interface CellSummary {
-  cell: BinaryCell;
+  cell: RhythmCell;
   correct: number;
   total: number;
 }

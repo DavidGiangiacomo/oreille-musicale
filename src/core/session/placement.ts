@@ -4,8 +4,7 @@
 // sous 5/6. Les étapes jusqu'au dernier palier réussi sont validées.
 import type { StepDef, TrackDef } from '../curriculum';
 import type { Random } from '../random';
-import { BEATS_PER_BAR } from '../rhythm/bar';
-import type { BinaryCell } from '../rhythm/cells';
+import type { RhythmCell } from '../rhythm/cells';
 import { planBars } from '../rhythm/plan';
 import { arrange, spread } from './plan';
 
@@ -84,19 +83,19 @@ export function tierPassed(correct: number): boolean {
 }
 
 /**
- * Positionnement en rythme (§12.7) : chaque palier fait entendre 3 mesures, soit 12
- * temps, dont 8 sur les cellules récentes ; il est réussi avec 10 temps justes (5/6,
- * comme les autres paliers).
+ * Positionnement en rythme (§12.7) : chaque palier fait entendre 12 temps (3 mesures de
+ * 4/4, 6 de 6/8), dont 8 sur les cellules récentes ; il est réussi avec 10 temps justes
+ * (5/6, comme les autres paliers).
  */
-export const RHYTHM_PLACEMENT = { bars: 3, focusBeats: 8, passMin: 10 } as const;
+export const RHYTHM_PLACEMENT = { beats: 12, focusBeats: 8, passMin: 10 } as const;
 
 /** Mesures d'un palier de rythme. */
-export function rhythmTierPlan(tier: PlacementTier, random: Random): BinaryCell[][] {
-  const focus = tier.focus as BinaryCell[];
-  const others = (tier.step.items as BinaryCell[]).filter((cell) => !focus.includes(cell));
-  const beats = RHYTHM_PLACEMENT.bars * BEATS_PER_BAR;
+export function rhythmTierPlan(tier: PlacementTier, random: Random): RhythmCell[][] {
+  const focus = tier.focus as RhythmCell[];
+  const others = (tier.step.items as RhythmCell[]).filter((cell) => !focus.includes(cell));
+  const { beats } = RHYTHM_PLACEMENT;
   const focusCount = others.length === 0 ? beats : RHYTHM_PLACEMENT.focusBeats;
-  const counts = new Map<BinaryCell, number>();
+  const counts = new Map<RhythmCell, number>();
   spread(counts, focus, focusCount, random);
   spread(counts, others, beats - focusCount, random);
   return planBars(counts, random);

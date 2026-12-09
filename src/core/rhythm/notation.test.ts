@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BINARY_CELLS, slotsOf } from './cells';
+import { RHYTHM_CELLS, slotsOf } from './cells';
 import { figuresOf, slotsFromFigures } from './notation';
 
 const shapes = (cell: Parameters<typeof figuresOf>[0]) =>
@@ -17,7 +17,7 @@ const shapes = (cell: Parameters<typeof figuresOf>[0]) =>
 
 describe('notation des cellules', () => {
   it('redonne les mêmes positions pour chaque cellule', () => {
-    for (const cell of BINARY_CELLS) {
+    for (const cell of RHYTHM_CELLS) {
       const figures = figuresOf(cell);
       expect(slotsFromFigures(figures)).toEqual(slotsOf(cell));
       expect(figures.reduce((sum, figure) => sum + figure.length, 0)).toBe(12);
@@ -37,5 +37,15 @@ describe('notation des cellules', () => {
     expect(shapes('e3')).toEqual(Array(3).fill('note eighth triolet'));
     expect(shapes('t')).toEqual(['note quarter liée']);
     expect(shapes('te')).toEqual(['note eighth liée', 'note eighth']);
+  });
+
+  it('écrit les cellules du 6/8, où le temps est une noire pointée', () => {
+    expect(shapes('dq')).toEqual(['note quarter pointée']);
+    expect(shapes('eee')).toEqual(Array(3).fill('note eighth'));
+    expect(shapes('qe')).toEqual(['note quarter', 'note eighth']);
+    expect(shapes('eq')).toEqual(['note eighth', 'note quarter']);
+    expect(shapes('dr')).toEqual(['silence quarter pointée']);
+    expect(shapes('dese')).toEqual(['note eighth pointée', 'note sixteenth', 'note eighth']);
+    expect(shapes('dt')).toEqual(['note quarter pointée liée']);
   });
 });
