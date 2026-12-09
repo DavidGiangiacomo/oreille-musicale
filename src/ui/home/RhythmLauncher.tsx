@@ -21,6 +21,7 @@ import { card, cardTitle, muted, primaryButton, toggleButton } from '../styles';
 const PRESENTATIONS: readonly { value: RhythmPresentation; label: string }[] = [
   { value: 'click', label: 'Avec métronome' },
   { value: 'count', label: 'Décompte seul' },
+  { value: 'melody', label: 'Mélodie' },
 ];
 
 const METER_OPTIONS: readonly { value: RhythmFamily; label: string }[] = [

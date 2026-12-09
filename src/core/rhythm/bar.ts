@@ -27,8 +27,9 @@ import {
   type RhythmFamily,
   type TimeSignature,
 } from './meter';
+import { rhythmMelody, type RhythmMelody } from './melody';
 
-/** Le rythme se joue sur une seule note, une touche blanche de C4 à C5. */
+/** Hors mélodie, le rythme se joue sur une seule note, une touche blanche de C4 à C5. */
 export const RHYTHM_NOTES: readonly NoteName[] = ['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5'];
 
 /**
@@ -62,8 +63,11 @@ export interface RhythmBar {
   competenceIds: string[];
   /** Réponses proposées, dans l'ordre du parcours. */
   choices: RhythmCell[];
+  /** Note jouée, ou tonique de la mélodie. */
   note: NoteName;
   midi: number;
+  /** Mélodie qui porte le rythme (présentation `melody`), sinon null. */
+  melody: RhythmMelody | null;
   /** Décompte d'une mesure, puis la mesure (avec un clic par temps si métronome). */
   events: NoteEvent[];
   /** Début de la mesure, après le décompte (s). */
@@ -74,7 +78,7 @@ export function rhythmCompetenceId(cell: RhythmCell, presentation: RhythmPresent
   return `${meterOfCell(cell).family}:${cell}:${presentation}`;
 }
 
-export const RHYTHM_PRESENTATIONS: readonly RhythmPresentation[] = ['click', 'count'];
+export const RHYTHM_PRESENTATIONS: readonly RhythmPresentation[] = ['click', 'count', 'melody'];
 
 export interface RhythmCompetence {
   family: RhythmFamily;
@@ -220,19 +224,21 @@ function click(start: number, accent: boolean): NoteEvent {
 }
 
 /**
- * Événements d'une mesure : décompte d'une mesure, puis le rythme sur une seule note,
- * chaque note coupée à 90 % de sa durée écrite, avec un clic par temps si métronome
- * (plus aigu au premier temps de chaque mesure). En 6/8, le décompte fait entendre
- * six croches. Une tenue sans note à prolonger (réponse impossible à jouer) devient
- * un silence.
+ * Événements d'une mesure : décompte d'une mesure, puis le rythme sur une seule note
+ * ou sur les hauteurs données (une par attaque), chaque note coupée à 90 % de sa durée
+ * écrite, avec un clic par temps si métronome (plus aigu au premier temps de chaque
+ * mesure). En 6/8, le décompte fait entendre six croches. Une tenue sans note à
+ * prolonger (réponse impossible à jouer) devient un silence.
  */
 export function barEvents(options: {
   cells: readonly RhythmCell[];
   bpm: number;
   midi: number;
   presentation: RhythmPresentation;
+  /** Hauteur de chaque attaque (mélodie) ; `midi` pour celles qui manquent. */
+  pitches?: readonly number[] | null;
 }): BarSound {
-  const { cells, bpm, midi, presentation } = options;
+  const { cells, bpm, midi, presentation, pitches } = options;
   const beat = beatSeconds(bpm);
   const position = beat / POSITIONS_PER_BEAT;
   const { beatsPerBar, countIn } = meterOfCells(cells);
@@ -246,10 +252,11 @@ export function barEvents(options: {
 
   const slots = cells.flatMap(slotsOf);
   let noteStart: number | null = null;
+  let attack = 0;
   const flush = (end: number) => {
     if (noteStart === null) return;
     events.push({
-      midi,
+      midi: pitches?.[attack - 1] ?? midi,
       start: barStart + noteStart * position,
       duration: (end - noteStart) * position * SOUNDING_SHARE,
       velocity: DEFAULT_VELOCITY,
@@ -260,6 +267,7 @@ export function barEvents(options: {
     if (slot === 'attack') {
       flush(p);
       noteStart = p;
+      attack += 1;
     } else if (slot === 'rest') {
       flush(p);
     }
@@ -277,7 +285,7 @@ export interface RhythmBarOptions {
   presentation: RhythmPresentation;
   tempo: Tempo;
   random: Random;
-  /** Mesure précédente : ni la même suite de cellules, ni la même note. */
+  /** Mesure précédente : ni la même suite de cellules, ni la même note (ou tonique). */
   previous?: { cells: readonly RhythmCell[]; midi: number } | null;
   /** Tempo imposé (sinon tiré dans la plage du réglage). */
   bpm?: number;
@@ -311,10 +319,15 @@ export function createRhythmBar(options: RhythmBarOptions): RhythmBar {
     : arrangeBar(options.cells, { random, choices, previous: previous?.cells, keep: options.keep });
   const [low, high] = meter.bpmRanges[tempo];
   const bpm = options.bpm ?? randomInt(random, low, high);
+  const melody =
+    presentation === 'melody'
+      ? rhythmMelody(attackCount(cells), random, previous?.midi ?? null)
+      : null;
   const notes = RHYTHM_NOTES.filter((name) => midiOf(name) !== previous?.midi);
-  const note = pick(random, notes);
-  const midi = midiOf(note);
-  const { events, barStart } = barEvents({ cells, bpm, midi, presentation });
+  const note = melody ? melody.tonic : pick(random, notes);
+  const midi = melody ? melody.tonicMidi : midiOf(note);
+  const pitches = melody?.pitches ?? null;
+  const { events, barStart } = barEvents({ cells, bpm, midi, presentation, pitches });
   return {
     family: meter.family,
     presentation,
@@ -327,6 +340,7 @@ export function createRhythmBar(options: RhythmBarOptions): RhythmBar {
     choices,
     note,
     midi,
+    melody,
     events,
     barStart,
   };

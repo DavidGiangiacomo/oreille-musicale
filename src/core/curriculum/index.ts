@@ -28,9 +28,9 @@ export { INTERVAL_LANDMARKS, landmarkKey, landmarksFor, type LandmarkDirection }
  * Version du curriculum, enregistrée avec chaque séance. À incrémenter dès qu'une
  * étape change (réponses, ordre, seuils) : le journal garde ainsi le contexte.
  * 2 : parcours Triades, Septièmes et Renversements. 3 : Gammes et Modes.
- * 4 : Rythme binaire. 5 : Rythme ternaire.
+ * 4 : Rythme binaire. 5 : Rythme ternaire. 6 : ligne Mélodie des deux parcours de rythme.
  */
-export const CURRICULUM_VERSION = '5';
+export const CURRICULUM_VERSION = '6';
 
 /** Seuils de validation d'une étape (§7.3). */
 export const VALIDATION = { minAccuracy: 0.9, minNewItemAccuracy: 0.75 } as const;

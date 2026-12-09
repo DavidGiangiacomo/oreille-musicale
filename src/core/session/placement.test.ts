@@ -75,7 +75,7 @@ describe('paliers du test de positionnement', () => {
 });
 
 describe('positionnement en rythme (§12.7)', () => {
-  it('teste les colonnes 1, 4, 7, 10 et 12, avec métronome puis au décompte seul', () => {
+  it('teste les colonnes 1, 4, 7, 10 et 12, avec métronome, au décompte seul, puis en mélodie', () => {
     const tiers = placementTiers(getTrack('rhythm'), STEPS, none);
     expect(tiers.map((t) => t.step.id)).toEqual([
       'rhy.click.01',
@@ -88,6 +88,11 @@ describe('positionnement en rythme (§12.7)', () => {
       'rhy.count.07',
       'rhy.count.10',
       'rhy.count.12',
+      'rhy.melody.01',
+      'rhy.melody.04',
+      'rhy.melody.07',
+      'rhy.melody.10',
+      'rhy.melody.12',
     ]);
     expect(tiers[1]?.focus).toEqual(['r', 'ssss', 'ess']);
   });
@@ -124,6 +129,9 @@ describe('positionnement en rythme (§12.7)', () => {
       'rh6.count.01',
       'rh6.count.04',
       'rh6.count.06',
+      'rh6.melody.01',
+      'rh6.melody.04',
+      'rh6.melody.06',
     ]);
     fc.assert(
       fc.property(fc.integer(), (seed) => {

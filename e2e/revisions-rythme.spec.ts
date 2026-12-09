@@ -70,7 +70,7 @@ test('positionnement en rythme, puis révision des cellules à l’échéance', 
     .getByRole('link', { name: /Test de positionnement/ })
     .click();
   await expect(page.getByRole('heading', { name: 'Test : Rythme binaire' })).toBeVisible();
-  await expect(page.getByText(/10 paliers au plus, de 3 mesures chacun/)).toBeVisible();
+  await expect(page.getByText(/15 paliers au plus, de 3 mesures chacun/)).toBeVisible();
   await page.getByRole('button', { name: 'Activer le son et commencer' }).click();
   await page.getByRole('button', { name: 'Commencer le test' }).click();
 

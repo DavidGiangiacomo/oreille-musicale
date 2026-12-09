@@ -23,8 +23,8 @@ export const SYNC_FORMAT = 3;
  * relit une fois à jour ; tout le reste garde le format 1 et reste lisible partout.
  * Une version antérieure ignorerait sinon le réglage de syllabes, et toute la liste
  * des parcours actifs dès qu'elle contient un parcours qu'elle ne connaît pas. Les
- * réponses en 6/8 restent au format 2 : une version qui ne connaît que le binaire les
- * garde, sans les poser en révision.
+ * réponses en 6/8 ou en mélodie restent au format 2 : une version qui ne les connaît
+ * pas les garde, sans les poser en révision.
  */
 export function recordFormat(record: SyncRecord): number {
   switch (record.kind) {

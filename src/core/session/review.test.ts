@@ -1,10 +1,11 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { createRandom } from '../random';
-import { canArrangeBar } from '../rhythm/bar';
+import { attackCount, canArrangeBar } from '../rhythm/bar';
 import { applyReview, DAY, enterReview, type ReviewState } from '../srs';
 import { longestRun } from './plan';
 import {
+  blockBar,
   blockQuestion,
   distractorCount,
   isRhythmBlock,
@@ -36,14 +37,17 @@ describe('practicableReviews', () => {
       ...asc,
       'rhy:ee:click',
       'rh6:qe:count',
+      'rhy:q:melody',
       'rhy:xx:click',
       'rh6:ee:click',
       'rh9:qe:click',
+      'rhy:q:tap',
     ]);
     expect([...practicableReviews(reviews).keys()]).toEqual([
       ...asc,
       'rhy:ee:click',
       'rh6:qe:count',
+      'rhy:q:melody',
     ]);
   });
 });
@@ -266,6 +270,22 @@ describe('révisions et duels de cellules rythmiques (§12.7)', () => {
     expect(silent.choices).toEqual(['q', 'r', 't']);
     expect(silent.focus).toEqual(['r', 't']);
     for (const bar of silent.bars) expect(canArrangeBar(bar)).toBe(true);
+  });
+
+  it('révise la ligne mélodie dans son propre bloc, en mesures portées par une mélodie', () => {
+    const melody = ['q', 'ee', 'r', 'ssss'].map((cell) => `rhy:${cell}:melody`);
+    const reviews = reviewsOf([...click, ...melody]);
+    for (const id of ['rhy:q:click', 'rhy:ee:click', 'rhy:r:click', 'rhy:q:melody']) {
+      reviews.set(id, applyReview(reviews.get(id)!, T0 + 2 * DAY, 3));
+    }
+    const plan = planReview(reviews, T0 + 3 * DAY, createRandom(12));
+    expect(plan.blocks.map((b) => b.context)).toEqual(['rhy:click', 'rhy:melody']);
+    const block = plan.blocks[1]!;
+    if (!isRhythmBlock(block)) throw new Error('Bloc de rythme attendu');
+    expect(block).toMatchObject({ presentation: 'melody', focus: ['ee', 'r', 'ssss'] });
+    const bar = blockBar(block, 0, createRandom(13), null);
+    expect(bar.competenceIds.every((id) => id.endsWith(':melody'))).toBe(true);
+    expect(bar.melody?.pitches).toHaveLength(attackCount(bar.cells));
   });
 
   it('révise le 6/8 à part, en mesures de deux temps', () => {

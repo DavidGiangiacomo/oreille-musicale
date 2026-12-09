@@ -205,9 +205,9 @@ describe('parcours Gammes et Modes', () => {
 describe('parcours Rythme binaire', () => {
   const rhythm = stepsOfTrack('rhythm');
 
-  it('compte 24 étapes, 137 au total avec le ternaire (§12.7)', () => {
-    expect(rhythm).toHaveLength(24);
-    expect(STEPS).toHaveLength(137);
+  it('compte 36 étapes, 155 au total avec le ternaire (§12.7)', () => {
+    expect(rhythm).toHaveLength(36);
+    expect(STEPS).toHaveLength(155);
     expect(rhythm.map((step) => step.id).slice(0, 3)).toEqual([
       'rhy.click.01',
       'rhy.click.02',
@@ -226,10 +226,13 @@ describe('parcours Rythme binaire', () => {
     }
   });
 
-  it('s’ouvre dès le départ, le décompte seul après le métronome', () => {
+  it('s’ouvre dès le départ, le décompte seul après le métronome, la mélodie ensuite', () => {
     expect(getStep('rhy.click.01')?.requires).toEqual([]);
     expect(getStep('rhy.count.01')?.requires).toEqual(['rhy.click.01']);
     expect(getStep('rhy.count.05')?.requires).toEqual(['rhy.count.04', 'rhy.click.05']);
+    expect(getStep('rhy.melody.01')?.requires).toEqual(['rhy.count.01']);
+    expect(getStep('rhy.melody.12')?.requires).toEqual(['rhy.melody.11', 'rhy.count.12']);
+    expect(getStep('rhy.melody.12')?.answers).toEqual([...BINARY_CELLS]);
     expect(contrastItems(getStep('rhy.click.10')!)).toEqual(['ee', 'ssss']);
     expect(contrastItems(getStep('rhy.click.11')!)).toEqual(['r']);
   });
@@ -238,10 +241,10 @@ describe('parcours Rythme binaire', () => {
 describe('parcours Rythme ternaire', () => {
   const ternary = stepsOfTrack('rhythm6');
 
-  it('compte 12 étapes : 2 lignes × 6 colonnes', () => {
-    expect(ternary).toHaveLength(12);
+  it('compte 18 étapes : 3 lignes × 6 colonnes', () => {
+    expect(ternary).toHaveLength(18);
     expect(ternary[0]?.id).toBe('rh6.click.01');
-    expect(ternary.at(-1)?.id).toBe('rh6.count.06');
+    expect(ternary.at(-1)?.id).toBe('rh6.melody.06');
   });
 
   it('ajoute les cellules du 6/8 dans l’ordre du §12.2', () => {

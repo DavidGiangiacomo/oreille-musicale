@@ -121,7 +121,7 @@ test('le parcours s’ouvre après le binaire, et se positionne en mesures de 6/
 
   await page.goto('./#/parcours');
   const ternary = page.getByRole('region', { name: 'Rythme ternaire' });
-  await expect(ternary.getByText('0 / 12 étapes validées')).toBeVisible();
+  await expect(ternary.getByText('0 / 18 étapes validées')).toBeVisible();
   await expect(ternary.getByText("S'ouvre après Rythme avec métronome, étape 3.")).toBeVisible();
 
   // Le binaire jusqu'à la colonne 4, par son test de positionnement.
@@ -146,7 +146,7 @@ test('le parcours s’ouvre après le binaire, et se positionne en mesures de 6/
   await expect(ternary.getByText(/S'ouvre après/)).toHaveCount(0);
   await ternary.getByRole('link', { name: /Test de positionnement/ }).click();
   await expect(page.getByRole('heading', { name: 'Test : Rythme ternaire' })).toBeVisible();
-  await expect(page.getByText(/6 paliers au plus, de 6 mesures chacun/)).toBeVisible();
+  await expect(page.getByText(/9 paliers au plus, de 6 mesures chacun/)).toBeVisible();
   await page.getByRole('button', { name: 'Commencer le test' }).click();
   await expect(page.getByText(/^6\/8 · noire pointée = \d+$/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Temps 1 : vide' })).toBeVisible();
@@ -164,7 +164,7 @@ test('le parcours s’ouvre après le binaire, et se positionne en mesures de 6/
   await page.evaluate(() => {
     window.location.hash = '#/parcours';
   });
-  await expect(ternary.getByText('1 / 12 étapes validées')).toBeVisible();
+  await expect(ternary.getByText('1 / 18 étapes validées')).toBeVisible();
   await ternary.getByRole('link', { name: /^Avec métronome, étape 2 / }).click();
   // Le son est déjà activé depuis le test : la découverte s'ouvre directement.
   await expect(page.getByRole('heading', { name: 'Noire, croche' })).toBeVisible();

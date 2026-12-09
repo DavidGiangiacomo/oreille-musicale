@@ -3,6 +3,7 @@ export * from './cells';
 export * from './meter';
 export * from './notation';
 export * from './bar';
+export * from './melody';
 export * from './series';
 export * from './attempts';
 export * from './plan';
