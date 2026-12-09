@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { getStep, stepsOfTrack, type StepDef } from '../curriculum';
 import { createRandom } from '../random';
 import { phasesOf, testLength } from '../session/step';
-import { isPlayableBar } from './bar';
+import { canArrangeBar, isPlayableBar, type PreviousBar } from './bar';
 import {
   askedBeats,
   beatResults,
@@ -12,7 +12,9 @@ import {
   discoveryBars,
   nextRhythmBar,
   rhythmChoices,
+  questionBeats,
   rhythmTempo,
+  stepBars,
   stepMeter,
   type RhythmPhase,
 } from './step';
@@ -54,10 +56,12 @@ describe('mesures d’une étape', () => {
         fc.integer(),
         fc.constantFrom(...rhythmSteps),
         fc.constantFrom<RhythmPhase>('contrast', 'train'),
-        (seed, current, phase) => {
+        (seed, current, asked) => {
+          // Le chapitre Expert n'a pas de comparaison : rien de nouveau.
+          const phase = current.newItems.length === 0 ? 'train' : asked;
           const random = createRandom(seed);
           const choices = rhythmChoices(current, phase);
-          let previous = null;
+          let previous: PreviousBar | null = null;
           for (let i = 0; i < 5; i++) {
             const bar = nextRhythmBar({
               step: current,
@@ -67,15 +71,21 @@ describe('mesures d’une étape', () => {
               random,
               previous,
             });
-            expect(isPlayableBar(bar.cells)).toBe(true);
-            expect(bar.cells).toHaveLength(stepMeter(current).beatsPerBar);
+            const meter = stepMeter(current);
+            expect(isPlayableBar(bar.cells, meter.signature)).toBe(true);
+            expect(bar.cells).toHaveLength(questionBeats(current));
+            expect(bar).toMatchObject({ meter: meter.signature, bars: stepBars(current) });
+            expect(bar.timbre !== null).toBe(current.variedTimbres === true);
             expect(bar.family).toBe(current.family);
             expect(bar.cells.every((cell) => choices.includes(cell))).toBe(true);
             expect(bar.choices).toEqual(choices);
             expect(bar.presentation).toBe(current.presentation);
             expect(bar.melody !== null).toBe(current.presentation === 'melody');
-            expect(bar.cells.some((cell) => current.newItems.includes(cell))).toBe(true);
-            previous = { cells: bar.cells, midi: bar.midi };
+            if (current.newItems.length > 0) {
+              expect(bar.cells.some((cell) => current.newItems.includes(cell))).toBe(true);
+            }
+            if (previous?.timbre) expect(bar.timbre).not.toBe(previous.timbre);
+            previous = { cells: bar.cells, midi: bar.midi, timbre: bar.timbre };
           }
         },
       ),
@@ -97,9 +107,14 @@ describe('mesures d’une étape', () => {
       fc.property(fc.integer(), fc.constantFrom(...rhythmSteps), (seed, current) => {
         const random = createRandom(seed);
         const plan = createRhythmTestPlan(current, random);
-        const { beatsPerBar } = stepMeter(current);
-        expect(plan.length).toBe(Math.ceil(testLength(current) / beatsPerBar));
-        expect(plan.every((bar) => bar.length === beatsPerBar)).toBe(true);
+        const { beatsPerBar, signature } = stepMeter(current);
+        expect(plan.length).toBe(Math.ceil(testLength(current) / questionBeats(current)));
+        expect(plan.every((bar) => bar.length === questionBeats(current))).toBe(true);
+        for (const question of plan) {
+          for (let i = 0; i < question.length; i += beatsPerBar) {
+            expect(canArrangeBar(question.slice(i, i + beatsPerBar), signature)).toBe(true);
+          }
+        }
         const planned = plan.flat();
         for (const cell of current.newItems) {
           expect(planned.filter((c) => c === cell).length).toBeGreaterThanOrEqual(2);

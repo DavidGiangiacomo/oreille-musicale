@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { CURRICULUM_VERSION, type StepDef, type StepPhase } from '../../core/curriculum';
+import { TIMBRES } from '../../core/exercise/rendition';
 import { competenceId } from '../../core/exercise/families';
 import type { AskedItem } from '../../core/exercise/selection';
 import type { Attempt, ProgressEvent, SessionRecord } from '../../core/journal';
@@ -10,6 +11,7 @@ import {
   evaluateBar,
   type BarMetrics,
   type BarResult,
+  type PreviousBar,
   type RhythmBar,
 } from '../../core/rhythm/bar';
 import type { RhythmCell } from '../../core/rhythm/cells';
@@ -18,8 +20,7 @@ import {
   beatResults,
   createRhythmTestPlan,
   nextRhythmBar,
-  stepMeter,
-  type PreviousBar,
+  questionBeats,
   type RhythmPhase,
 } from '../../core/rhythm/step';
 import {
@@ -34,7 +35,7 @@ import { ProgressBar, SaveFailedAlert, ScreenHeader } from '../components/Screen
 import { newId, newSeed } from '../ids';
 import { answersList } from '../items';
 import { useJournalWriter } from '../journalWriter';
-import { stepSubtitle, stepTitle } from '../progress/labels';
+import { expertLabel, stepSubtitle, stepTitle } from '../progress/labels';
 import type { Progress } from '../progress/useProgress';
 import { AudioGate } from '../question/AudioGate';
 import { useSettings } from '../settings/settingsContext';
@@ -93,13 +94,15 @@ export function RhythmStepRun({
   const writer = useJournalWriter(session);
   const [history, setHistory] = useState<AskedItem<string>[]>(() => askedBeats(initial.attempts));
   const [opened, setOpened] = useState(() => initial.events.length > 0);
-  const { beatsPerBar } = stepMeter(step);
+  // Temps par question : une mesure, ou deux au chapitre Expert.
+  const beatsPerQuestion = questionBeats(step);
+  const instruments = step.variedTimbres ? TIMBRES : undefined;
 
   function barStage(
     phase: RhythmPhase,
     phaseResults: StepResult[],
     plan: RhythmCell[][] | null,
-    previous: PreviousBar,
+    previous: PreviousBar | null,
     notice: string | null,
   ): Stage {
     const bar = nextRhythmBar({
@@ -109,12 +112,12 @@ export function RhythmStepRun({
       phaseResults,
       random,
       previous,
-      ...(plan ? { planned: plan[phaseResults.length / beatsPerBar] } : {}),
+      ...(plan ? { planned: plan[phaseResults.length / beatsPerQuestion] } : {}),
     });
     return {
       kind: 'bars',
       phase,
-      index: phaseResults.length / beatsPerBar,
+      index: phaseResults.length / beatsPerQuestion,
       bar,
       result: null,
       phaseResults,
@@ -148,8 +151,10 @@ export function RhythmStepRun({
     setOpened(true);
   }
 
-  function previousBar(): PreviousBar {
-    return stage.kind === 'bars' ? { cells: stage.bar.cells, midi: stage.bar.midi } : null;
+  function previousBar(): PreviousBar | null {
+    return stage.kind === 'bars'
+      ? { cells: stage.bar.cells, midi: stage.bar.midi, timbre: stage.bar.timbre }
+      : null;
   }
 
   function startPhase(phase: StepPhase, notice: string | null = null) {
@@ -206,11 +211,19 @@ export function RhythmStepRun({
       startPhase('train', 'Comparaison terminée : toutes les cellules de l’étape sont proposées.');
       return;
     }
-    if (phase === 'test' && plan && phaseResults.length >= plan.length * beatsPerBar) {
+    if (phase === 'test' && plan && phaseResults.length >= plan.length * beatsPerQuestion) {
       finishTest(phaseResults);
       return;
     }
-    setStage(barStage(phase, phaseResults, plan, { cells: bar.cells, midi: bar.midi }, null));
+    setStage(
+      barStage(
+        phase,
+        phaseResults,
+        plan,
+        { cells: bar.cells, midi: bar.midi, timbre: bar.timbre },
+        null,
+      ),
+    );
   }
 
   function goToNextStep() {
@@ -222,7 +235,7 @@ export function RhythmStepRun({
     stage.kind === 'discover' ? 'discover' : stage.kind === 'bars' ? stage.phase : null;
   const canSkipToTest =
     stage.kind === 'discover' || (stage.kind === 'bars' && stage.phase === 'contrast');
-  const barsDone = stage.kind === 'bars' ? stage.phaseResults.length / beatsPerBar : 0;
+  const barsDone = stage.kind === 'bars' ? stage.phaseResults.length / beatsPerQuestion : 0;
   const lastTestBar = stage.kind === 'bars' && stage.plan !== null && barsDone >= stage.plan.length;
 
   return (
@@ -241,7 +254,7 @@ export function RhythmStepRun({
             <span aria-hidden="true">✓ </span>Étape validée.
           </p>
           <p className={muted}>Tu peux t'entraîner à nouveau ou repasser le test.</p>
-          <AudioGate label="Activer le son">
+          <AudioGate label="Activer le son" instruments={instruments}>
             <div className="grid gap-2 sm:grid-cols-2">
               <button type="button" className={primaryButton} onClick={() => startPhase('train')}>
                 S'entraîner
@@ -254,7 +267,21 @@ export function RhythmStepRun({
         </section>
       )}
 
-      {stage.kind === 'discover' && (
+      {stage.kind === 'discover' && step.newItems.length === 0 && (
+        <section className={card}>
+          <p>
+            {step.chapter === 'expert' ? `${expertLabel(step)}. ` : ''}Pas de nouvelle cellule ici :
+            toutes celles du parcours sont mêlées
+            {step.variedTimbres ? ', et chaque question change de timbre' : ''}. Entraîne-toi, puis
+            passe le test.
+          </p>
+          <button type="button" className={primaryButton} onClick={() => startPhase('train')}>
+            Commencer l'entraînement
+          </button>
+        </section>
+      )}
+
+      {stage.kind === 'discover' && step.newItems.length > 0 && (
         <AudioGate label="Activer le son et découvrir">
           <RhythmDiscoveryPanel
             step={step}
@@ -269,7 +296,7 @@ export function RhythmStepRun({
       )}
 
       {stage.kind === 'bars' && (
-        <AudioGate label="Activer le son et continuer">
+        <AudioGate label="Activer le son et continuer" instruments={instruments}>
           {stage.notice && (
             <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm dark:bg-amber-950/40">
               {stage.notice}
@@ -279,7 +306,8 @@ export function RhythmStepRun({
           {stage.phase === 'test' && stage.plan && (
             <>
               <p className={`${muted} tabular-nums`}>
-                Test : mesure {Math.min(barsDone + (stage.result ? 0 : 1), stage.plan.length)} /{' '}
+                Test : {(step.shape?.bars ?? 1) > 1 ? 'question' : 'mesure'}{' '}
+                {Math.min(barsDone + (stage.result ? 0 : 1), stage.plan.length)} /{' '}
                 {stage.plan.length} · il faut 90 % de temps justes
               </p>
               <ProgressBar label="Progression du test" value={barsDone} max={stage.plan.length} />

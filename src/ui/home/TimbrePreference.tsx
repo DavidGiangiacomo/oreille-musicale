@@ -1,16 +1,15 @@
 import { useState } from 'react';
-import type { TimbreId } from '../../core/exercise/rendition';
+import { TIMBRES, type TimbreId } from '../../core/exercise/rendition';
 import { audioEngine, loadingLabel, prepareAudio, SOUND_CHECK } from '../audio';
 import { OptionGroup } from '../components/OptionGroup';
+import { TIMBRE_LABELS } from '../format';
 import { useSettings } from '../settings/settingsContext';
 import { muted } from '../styles';
 
-const TIMBRE_OPTIONS: readonly { value: TimbreId; label: string }[] = [
-  { value: 'piano', label: 'Piano' },
-  { value: 'vibraphone', label: 'Vibraphone' },
-  { value: 'strings', label: 'Cordes' },
-  { value: 'pure', label: 'Son pur' },
-];
+const TIMBRE_OPTIONS: readonly { value: TimbreId; label: string }[] = TIMBRES.map((value) => ({
+  value,
+  label: TIMBRE_LABELS[value],
+}));
 
 /**
  * Choix du timbre (§5.1) : le timbre choisi se charge et se fait entendre aussitôt

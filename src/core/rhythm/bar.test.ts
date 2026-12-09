@@ -1,7 +1,12 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import type { NoteEvent, RhythmPresentation, Tempo } from '../exercise/rendition';
-import { createRandom } from '../random';
+import {
+  TIMBRES,
+  type NoteEvent,
+  type RhythmPresentation,
+  type Tempo,
+} from '../exercise/rendition';
+import { createRandom, pick } from '../random';
 import { midiOf } from '../theory';
 import { BINARY_CELLS, slotsOf, startsWithAttack, TERNARY_CELLS, type RhythmCell } from './cells';
 import {
@@ -15,7 +20,7 @@ import {
   RHYTHM_NOTES,
   SOUNDING_SHARE,
 } from './bar';
-import { METERS } from './meter';
+import { METERS, SIGNATURES } from './meter';
 
 const notes = (events: readonly NoteEvent[]) => events.filter((e) => e.instrument !== 'click');
 const clicks = (events: readonly NoteEvent[]) => events.filter((e) => e.instrument === 'click');
@@ -42,6 +47,18 @@ describe('isPlayableBar', () => {
     expect(isPlayableBar(['q', 'r', 'r', 'r'])).toBe(false);
     expect(isPlayableBar(['re', 'r', 'r', 'r'])).toBe(false);
     expect(isPlayableBar(['re', 're', 'r', 'r'])).toBe(true);
+  });
+
+  it('juge chaque mesure à part, dans la mesure donnée (2/4, 3/4)', () => {
+    expect(isPlayableBar(['q', 't', 'q'], '3/4')).toBe(true);
+    expect(isPlayableBar(['q', 'r', 'r'], '3/4')).toBe(false);
+    expect(isPlayableBar(['q', 't'], '2/4')).toBe(true);
+    // Deux mesures de 2/4 : la seconde ne commence pas par une tenue.
+    expect(isPlayableBar(['q', 'q', 't', 'q'], '2/4')).toBe(false);
+    expect(isPlayableBar(['q', 'q', 't', 'q'])).toBe(true);
+    // Deux mesures de 4/4 : deux notes attaquées dans chacune.
+    expect(isPlayableBar(['q', 'q', 'q', 'q', 'q', 't', 't', 't'])).toBe(false);
+    expect(() => isPlayableBar(['dq', 'eee'], '3/4')).toThrow();
   });
 
   it('en 6/8, une seule note attaquée suffit', () => {
@@ -180,6 +197,43 @@ describe('barEvents', () => {
     ]);
   });
 
+  it('en 3/4 : décompte de trois temps, accent au premier de chaque mesure', () => {
+    const { events, barStart } = barEvents({
+      cells: ['q', 'q', 'q'],
+      bpm: 60,
+      midi: 60,
+      presentation: 'click',
+      signature: '3/4',
+    });
+    expect(barStart).toBe(3);
+    expect(clicks(events).map((e) => [e.start, e.midi])).toEqual([
+      [0, 96],
+      [1, 89],
+      [2, 89],
+      [3, 96],
+      [4, 89],
+      [5, 89],
+    ]);
+  });
+
+  it('en 2/4 : deux mesures de décompte, puis un accent toutes les deux noires', () => {
+    const { events, barStart } = barEvents({
+      cells: ['q', 'q', 'q', 'q'],
+      bpm: 60,
+      midi: 60,
+      presentation: 'click',
+      signature: '2/4',
+      instrument: 'vibraphone',
+    });
+    expect(barStart).toBe(4);
+    expect(
+      clicks(events)
+        .filter((e) => e.midi === 96)
+        .map((e) => e.start),
+    ).toEqual([0, 2, 4, 6]);
+    expect(notes(events).every((e) => e.instrument === 'vibraphone')).toBe(true);
+  });
+
   it('ajoute un clic par temps avec le métronome', () => {
     const { events } = barEvents({
       cells: ['q', 'q', 'q', 'q'],
@@ -309,6 +363,49 @@ describe('createRhythmBar', () => {
           expect(bar.barStart).toBeCloseTo((2 * 60) / bar.bpm);
         },
       ),
+    );
+  });
+
+  it('au chapitre Expert : plusieurs mesures, chacune jouable, et un timbre par question', () => {
+    const shapes = [
+      { signature: '2/4', bars: 2 },
+      { signature: '3/4', bars: 1 },
+      { signature: '4/4', bars: 2 },
+    ] as const;
+    fc.assert(
+      fc.property(
+        fc.integer(),
+        fc.constantFrom(...shapes),
+        fc.option(fc.constantFrom(...TIMBRES), { nil: null }),
+        (seed, shape, previousTimbre) => {
+          const random = createRandom(seed);
+          const { beatsPerBar } = SIGNATURES[shape.signature];
+          const length = beatsPerBar * shape.bars;
+          const cells = Array.from({ length }, () => pick(random, BINARY_CELLS));
+          const bar = createRhythmBar({
+            cells,
+            choices: [...BINARY_CELLS],
+            presentation: 'count',
+            tempo: 'normal',
+            random,
+            signature: shape.signature,
+            bars: shape.bars,
+            timbres: TIMBRES,
+            previous: { cells: [], midi: 60, timbre: previousTimbre },
+          });
+          expect(bar).toMatchObject({ meter: shape.signature, bars: shape.bars });
+          expect(bar.cells).toHaveLength(length);
+          for (let i = 0; i < length; i += beatsPerBar) {
+            expect(isPlayableBar(bar.cells.slice(i, i + beatsPerBar), shape.signature)).toBe(true);
+          }
+          expect(TIMBRES).toContain(bar.timbre);
+          expect(bar.timbre).not.toBe(previousTimbre);
+          expect(notes(bar.events).every((e) => e.instrument === bar.timbre)).toBe(true);
+          const countIn = SIGNATURES[shape.signature].countInBeats;
+          expect(bar.barStart).toBeCloseTo((countIn * 60) / bar.bpm);
+        },
+      ),
+      { numRuns: 200 },
     );
   });
 

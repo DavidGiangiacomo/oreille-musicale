@@ -1,27 +1,39 @@
 import { useState, type ReactNode } from 'react';
+import type { InstrumentId } from '../../core/exercise/rendition';
 import { audioEngine, loadingLabel } from '../audio';
 import { useSettings } from '../settings/settingsContext';
 import { card, muted, primaryButton } from '../styles';
 
 /**
- * Affiche son contenu une fois le son débloqué et l'instrument chargé. Si la page
- * a été ouverte directement (sans geste de l'utilisateur), propose de démarrer.
+ * Affiche son contenu une fois le son débloqué et les instruments chargés : celui des
+ * réglages, ou ceux donnés (tous les timbres, pour les timbres variés). Si la page a
+ * été ouverte directement (sans geste de l'utilisateur), propose de démarrer.
  */
-export function AudioGate({ children, label }: { children: ReactNode; label: string }) {
+export function AudioGate({
+  children,
+  label,
+  instruments,
+}: {
+  children: ReactNode;
+  label: string;
+  instruments?: readonly InstrumentId[];
+}) {
   const { settings } = useSettings();
+  const needed = instruments ?? [settings.instrument];
   const [ready, setReady] = useState(
-    () => audioEngine.running && audioEngine.isLoaded(settings.instrument),
+    () => audioEngine.running && needed.every((instrument) => audioEngine.isLoaded(instrument)),
   );
-  const [loading, setLoading] = useState<number | null>(null);
+  const [loading, setLoading] = useState<{ instrument: InstrumentId; ratio: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function start() {
     setError(null);
     try {
       await audioEngine.unlock();
-      if (!audioEngine.isLoaded(settings.instrument)) {
-        setLoading(0);
-        await audioEngine.load(settings.instrument, setLoading);
+      for (const instrument of needed) {
+        if (audioEngine.isLoaded(instrument)) continue;
+        setLoading({ instrument, ratio: 0 });
+        await audioEngine.load(instrument, (ratio) => setLoading({ instrument, ratio }));
       }
       setReady(true);
     } catch {
@@ -45,7 +57,7 @@ export function AudioGate({ children, label }: { children: ReactNode; label: str
       </button>
       {loading !== null && (
         <p role="status" className={muted}>
-          {loadingLabel(settings.instrument, loading)}
+          {loadingLabel(loading.instrument, loading.ratio)}
         </p>
       )}
       {error && (

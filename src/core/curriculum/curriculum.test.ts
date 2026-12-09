@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BINARY_CELLS, TERNARY_CELLS } from '../rhythm/cells';
+import { phasesOf } from '../session/step';
 import { INTERVAL_CODES } from '../theory';
 import {
   buildSteps,
@@ -205,9 +206,10 @@ describe('parcours Gammes et Modes', () => {
 describe('parcours Rythme binaire', () => {
   const rhythm = stepsOfTrack('rhythm');
 
-  it('compte 36 étapes, 155 au total avec le ternaire (§12.7)', () => {
-    expect(rhythm).toHaveLength(36);
-    expect(STEPS).toHaveLength(155);
+  it('compte 36 étapes et 4 au chapitre Expert, 161 au total avec le ternaire (§12.7)', () => {
+    expect(rhythm).toHaveLength(40);
+    expect(rhythm.filter((step) => step.chapter === 'grid')).toHaveLength(36);
+    expect(STEPS).toHaveLength(161);
     expect(rhythm.map((step) => step.id).slice(0, 3)).toEqual([
       'rhy.click.01',
       'rhy.click.02',
@@ -238,13 +240,53 @@ describe('parcours Rythme binaire', () => {
   });
 });
 
+describe('chapitre Expert du Rythme binaire (§12.7)', () => {
+  const expert = stepsOfTrack('rhythm').filter((step) => step.chapter === 'expert');
+
+  it('s’ouvre après toute la grille, une étape après l’autre', () => {
+    expect(expert.map((step) => step.id)).toEqual([
+      'rhy.expert.01',
+      'rhy.expert.02',
+      'rhy.expert.03',
+      'rhy.expert.04',
+    ]);
+    expect(expert.map((step) => step.requires)).toEqual([
+      ['rhy.melody.12'],
+      ['rhy.expert.01'],
+      ['rhy.expert.02'],
+      ['rhy.expert.03'],
+    ]);
+  });
+
+  it('reprend toutes les cellules, en 2/4, 3/4 puis deux mesures de 4/4, en timbres variés', () => {
+    expect(expert.map((step) => [step.presentation, step.shape])).toEqual([
+      ['count', { signature: '2/4', bars: 2 }],
+      ['count', { signature: '3/4', bars: 1 }],
+      ['count', { signature: '4/4', bars: 2 }],
+      ['melody', { signature: '4/4', bars: 2 }],
+    ]);
+    for (const step of expert) {
+      expect(step.items).toEqual([...BINARY_CELLS]);
+      expect(step.answers).toEqual([...BINARY_CELLS]);
+      expect(step.newItems).toEqual([]);
+      expect(step.variedTimbres).toBe(true);
+      expect(step.row).toBe(3);
+      expect(phasesOf(step)).toEqual(['train', 'test']);
+    }
+  });
+});
+
 describe('parcours Rythme ternaire', () => {
   const ternary = stepsOfTrack('rhythm6');
 
-  it('compte 18 étapes : 3 lignes × 6 colonnes', () => {
-    expect(ternary).toHaveLength(18);
+  it('compte 18 étapes (3 lignes × 6 colonnes), puis 2 au chapitre Expert', () => {
+    expect(ternary).toHaveLength(20);
     expect(ternary[0]?.id).toBe('rh6.click.01');
-    expect(ternary.at(-1)?.id).toBe('rh6.melody.06');
+    expect(ternary[17]?.id).toBe('rh6.melody.06');
+    expect(ternary.slice(18).map((step) => [step.id, step.shape, step.requires])).toEqual([
+      ['rh6.expert.01', { signature: '6/8', bars: 2 }, ['rh6.melody.06']],
+      ['rh6.expert.02', { signature: '6/8', bars: 2 }, ['rh6.expert.01']],
+    ]);
   });
 
   it('ajoute les cellules du 6/8 dans l’ordre du §12.2', () => {

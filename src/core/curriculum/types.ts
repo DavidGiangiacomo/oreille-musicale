@@ -1,5 +1,6 @@
 import type { FamilyId, Generation, TrackFamily } from '../exercise/question';
 import type { Presentation } from '../exercise/rendition';
+import type { TimeSignature } from '../rhythm/meter';
 
 /** Parcours disponibles (§7.2). */
 export type TrackId =
@@ -8,14 +9,27 @@ export type TrackId =
 /** Phases d'une étape (§7.3). */
 export type StepPhase = 'discover' | 'contrast' | 'train' | 'test';
 
+/** Partie d'un parcours : sa grille, puis le chapitre Expert qui s'ouvre après elle (§7.2). */
+export type StepChapter = 'grid' | 'expert';
+
+/** Forme des questions d'une étape de rythme : la mesure, et combien de mesures à la suite. */
+export interface BarShape {
+  signature: TimeSignature;
+  bars: number;
+}
+
 export interface StepDef {
   /** « int.asc.02 » : parcours, présentation, colonne. */
   id: string;
   track: TrackId;
   family: TrackFamily;
-  /** Ligne de la grille (la présentation), à partir de 0. */
+  chapter: StepChapter;
+  /**
+   * Ligne de la grille (la présentation), à partir de 0. Les étapes du chapitre Expert
+   * viennent après la dernière ligne.
+   */
   row: number;
-  /** Colonne de la grille, à partir de 1. */
+  /** Colonne de la grille, à partir de 1 ; rang de l'étape dans le chapitre Expert. */
   column: number;
   presentation: Presentation;
   /**
@@ -34,6 +48,12 @@ export interface StepDef {
   validation: { minAccuracy: number; minNewItemAccuracy: number };
   /** Étapes à valider d'abord : celle de gauche, celle du dessus, et d'autres parcours. */
   requires: string[];
+  /** Intitulé d'une étape du chapitre Expert : « Mesures à 3/4 ». */
+  title?: string;
+  /** Rythme : forme des questions, quand ce n'est pas une mesure de la grille. */
+  shape?: BarShape;
+  /** Timbres variés : chaque question est jouée par un timbre tiré au hasard. */
+  variedTimbres?: boolean;
 }
 
 /** Étape dont chaque question porte sur un seul élément : tous les parcours sauf le rythme. */
@@ -62,6 +82,16 @@ export interface TrackColumn {
   requires?: string[];
 }
 
+/** Étape du chapitre Expert : toute la dernière colonne, dans des conditions plus difficiles. */
+export interface ExpertStepDef {
+  /** Présentation, qui donne les compétences travaillées. */
+  presentation: Presentation;
+  /** « Mesures à 3/4 », « Deux mesures de 4/4 ». */
+  title: string;
+  /** Rythme : forme des questions. */
+  shape?: BarShape;
+}
+
 export interface TrackDef {
   id: TrackId;
   family: TrackFamily;
@@ -75,4 +105,6 @@ export interface TrackDef {
   range: readonly [string, string];
   /** Étapes d'autres parcours à valider avant la première étape (§7.2). */
   unlockedBy?: string[];
+  /** Chapitre Expert (§7.2) : ouvert quand toute la grille est validée, en timbres variés. */
+  expert?: ExpertStepDef[];
 }
