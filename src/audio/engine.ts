@@ -4,6 +4,7 @@ import {
   type NoteEvent,
   type SampledInstrument,
 } from '../core/exercise/rendition';
+import type { ClockReading } from '../core/rhythm/taps';
 import { SAMPLE_BANKS, nearestSample, sampleUrl } from './samples';
 
 export interface PlaybackHandle {
@@ -44,6 +45,11 @@ export interface AudioEngine {
   suspend(): Promise<void>;
   /** Volume général, de 0 à 1. */
   setVolume(volume: number): void;
+  /**
+   * Relevé simultané de l'horloge audio et de celle des événements, pour ramener les
+   * frappes sur l'horloge audio (§12.8) ; null tant que le son n'a pas démarré.
+   */
+  clockReading(): ClockReading | null;
 }
 
 export interface WebAudioEngineOptions {
@@ -235,6 +241,26 @@ export class WebAudioEngine implements AudioEngine {
   setVolume(volume: number): void {
     this.#volume = Math.min(1, Math.max(0, volume));
     this.#output?.gain.setTargetAtTime(this.#volume, this.context.currentTime, 0.02);
+  }
+
+  clockReading(): ClockReading | null {
+    const context = this.#context;
+    if (typeof AudioContext === 'undefined' || !(context instanceof AudioContext)) return null;
+    const performanceTime = performance.now();
+    const contextTime = context.currentTime;
+    // L'horodatage de sortie manque encore à certains navigateurs.
+    const stamp =
+      typeof context.getOutputTimestamp === 'function' ? context.getOutputTimestamp() : null;
+    return {
+      performanceTime,
+      contextTime,
+      output:
+        stamp?.contextTime !== undefined && stamp.performanceTime !== undefined
+          ? { contextTime: stamp.contextTime, performanceTime: stamp.performanceTime }
+          : null,
+      baseLatency: context.baseLatency || 0,
+      outputLatency: context.outputLatency || 0,
+    };
   }
 
   /** Chaîne de sortie : volume général puis compresseur-limiteur, contre la saturation des accords. */
