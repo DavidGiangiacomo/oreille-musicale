@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Link } from 'react-router';
 import { ScreenHeader } from '../components/ScreenParts';
 import { card, cardTitle, muted } from '../styles';
 
@@ -99,6 +100,20 @@ export function AboutScreen() {
           ultérieure. Le code source est sur <External href={REPOSITORY}>GitHub</External>.
         </p>
         <p className={`text-sm ${muted}`}>Version {__APP_VERSION__}</p>
+      </section>
+
+      <section className={card} aria-labelledby="laboratoire">
+        <h2 id="laboratoire" className={cardTitle}>
+          Laboratoire
+        </h2>
+        <p>
+          Les futurs exercices tapés (écho, pulsation intérieure) dépendent du délai entre un son et
+          la frappe qui le suit, propre à chaque téléphone et à chaque sortie du son. Cet outil le
+          mesure ; tes mesures restent sur l’appareil.
+        </p>
+        <Link to="/latence" className="font-medium underline underline-offset-4">
+          Mesurer la latence des frappes
+        </Link>
       </section>
 
       <section className={card} aria-labelledby="soutenir">

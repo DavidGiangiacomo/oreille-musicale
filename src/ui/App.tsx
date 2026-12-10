@@ -17,6 +17,7 @@ import { SeriesScreen } from './series/SeriesScreen';
 import { SettingsProvider } from './settings/SettingsProvider';
 import { StatsScreen } from './stats/StatsScreen';
 import { StepScreen } from './step/StepScreen';
+import { LatencyScreen } from './taps/LatencyScreen';
 
 // Routage par « # » : GitHub Pages ne sait pas rediriger les routes vers index.html,
 // et la même construction sert telle quelle dans l'application Android.
@@ -33,6 +34,7 @@ const router = createHashRouter([
   { path: '/reperes', element: <LandmarksScreen /> },
   { path: '/positionnement', element: <PlacementHub /> },
   { path: '/positionnement/:trackId', element: <PlacementScreen /> },
+  { path: '/latence', element: <LatencyScreen /> },
   { path: '*', element: <Navigate to="/" replace /> },
 ]);
 

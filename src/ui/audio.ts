@@ -12,7 +12,13 @@ function createEngine(): AudioEngine {
   if (import.meta.env.DEV && import.meta.env.VITE_FAKE_AUDIO === '1') {
     const fake = new FakeAudioEngine();
     // Outil de test : les sons joués, que les tests de bout en bout peuvent relire.
-    (window as unknown as { __oreilleSons?: NoteEvent[][] }).__oreilleSons = fake.played;
+    const hooks = window as unknown as {
+      __oreilleSons?: NoteEvent[][];
+      __oreilleDebuts?: number[];
+    };
+    hooks.__oreilleSons = fake.played;
+    // Et le début de chacun, sur l'horloge de `performance.now()`.
+    hooks.__oreilleDebuts = fake.startedAt;
     return fake;
   }
   return new WebAudioEngine({ baseUrl: import.meta.env.BASE_URL });
