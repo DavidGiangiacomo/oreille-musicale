@@ -7,9 +7,12 @@ import { beatSeconds, CLICK } from './bar';
  * sont en millisecondes sur une même horloge, sauf mention contraire.
  */
 
-/** Calibrage (§12.5) : 16 clics à taper à 80 à la noire, après une mesure d'élan. */
+/**
+ * Calibrage (§12.5) : 16 clics à taper à 100 à la noire, après une mesure d'élan. Sur le
+ * prototype, toutes les mesures à 100 étaient régulières, la moitié à 80, aucune à 60.
+ */
 export const CALIBRATION = {
-  bpm: 80,
+  bpm: 100,
   countIn: 4,
   clicks: 16,
   /** Au-delà de cet écart-type, le calibrage est à refaire. */
@@ -247,4 +250,135 @@ export function clockOrigins(readings: readonly ClockReading[]): ClockOrigins | 
     )
     .sort((a, b) => a - b);
   return { scheduledMs, heardMs: heard.length > 0 ? median(heard) : null };
+}
+
+/**
+ * Tolérances des attaques tapées (§12.5) : une attaque est en place à moins de
+ * min(`inPlaceMaxMs` ; `inPlaceShare` de la plus courte durée de la mesure), précise à
+ * moins de `preciseShare` de cette tolérance. Fixées d'après les mesures du prototype
+ * (`taps.measures.ts`) : une fois calibrées, 90 % des frappes tombent à moins de 43 ms et
+ * la moitié à moins de 18 ms, sous le cas le plus serré (59 et 30 ms, doubles à 76).
+ */
+export interface TapTolerances {
+  inPlaceMaxMs: number;
+  inPlaceShare: number;
+  preciseShare: number;
+}
+
+export const TAP_TOLERANCES: Readonly<TapTolerances> = {
+  inPlaceMaxMs: 80,
+  inPlaceShare: 0.3,
+  preciseShare: 0.5,
+};
+
+export interface AttackTolerances {
+  inPlaceMs: number;
+  preciseMs: number;
+}
+
+/** Tolérances d'une mesure dont la plus courte durée est `shortestMs`. */
+export function attackTolerances(
+  shortestMs: number,
+  tolerances: Readonly<TapTolerances> = TAP_TOLERANCES,
+): AttackTolerances {
+  const inPlaceMs = Math.min(tolerances.inPlaceMaxMs, tolerances.inPlaceShare * shortestMs);
+  return { inPlaceMs, preciseMs: inPlaceMs * tolerances.preciseShare };
+}
+
+/** `precise` est aussi en place ; `off` : frappée, mais hors de la tolérance. */
+export type AttackJudgement = 'precise' | 'inPlace' | 'off' | 'missed';
+
+export function judgeAttack(
+  offsetMs: number | null,
+  tolerances: AttackTolerances,
+): AttackJudgement {
+  if (offsetMs === null) return 'missed';
+  const distance = Math.abs(offsetMs);
+  if (distance <= tolerances.preciseMs) return 'precise';
+  return distance <= tolerances.inPlaceMs ? 'inPlace' : 'off';
+}
+
+export interface TapEvaluation extends TapMatch {
+  tolerances: AttackTolerances;
+  judgements: AttackJudgement[];
+}
+
+/**
+ * Évalue des frappes sur des attaques attendues : chaque frappe, corrigée du décalage de
+ * l'appareil (`tapOffsetMs`, issu du calibrage), est appariée à l'attaque la plus proche,
+ * à moins d'une demi-durée la plus courte ; les autres sont en trop.
+ */
+export function evaluateTaps(
+  expected: readonly number[],
+  taps: readonly number[],
+  options: { tapOffsetMs: number; shortestMs: number; tolerances?: Readonly<TapTolerances> },
+): TapEvaluation {
+  const half = options.shortestMs / 2;
+  const match = matchTaps(
+    expected,
+    taps.map((time) => time - options.tapOffsetMs),
+    { beforeMs: half, afterMs: half },
+  );
+  const tolerances = attackTolerances(options.shortestMs, options.tolerances);
+  return {
+    ...match,
+    tolerances,
+    judgements: match.offsetsMs.map((offset) => judgeAttack(offset, tolerances)),
+  };
+}
+
+/** Une mesure du prototype : `group` réunit un appareil et une sortie du son. */
+export interface ToleranceSample {
+  group: string;
+  offsetsMs: readonly (number | null)[];
+}
+
+export interface ToleranceSuggestion {
+  /** Mesures régulières retenues, et groupes (appareil et sortie) qu'elles couvrent. */
+  runs: number;
+  groups: number;
+  /** Plus petite tolérance qui garde 90 % des frappes en place, dans le pire groupe. */
+  inPlaceFloorMs: number;
+  /** La même pour la moitié des frappes : en deçà, « précise » ne dirait rien. */
+  preciseFloorMs: number;
+  /** Groupe qui fixe le plancher « en place ». */
+  worstGroup: string;
+}
+
+/**
+ * Tolérances suggérées par les mesures du prototype. Seules les mesures régulières
+ * comptent (verdict du calibrage). Dans chaque groupe, le décalage de l'appareil est la
+ * médiane des décalages de ses mesures, comme un calibrage fait un autre jour : l'écart
+ * de chaque frappe à ce décalage réunit l'irrégularité des frappes et celle d'une mesure
+ * à l'autre. Null sans mesure régulière.
+ */
+export function suggestTolerances(
+  samples: readonly ToleranceSample[],
+  clicks: number = CALIBRATION.clicks,
+): ToleranceSuggestion | null {
+  const groups = new Map<string, { medians: number[]; offsets: number[] }>();
+  let runs = 0;
+  for (const { group, offsetsMs } of samples) {
+    const stats = tapStats(offsetsMs);
+    if (calibrationVerdict(clicks, stats) !== 'ok' || !stats) continue;
+    runs += 1;
+    const entry = groups.get(group) ?? { medians: [], offsets: [] };
+    entry.medians.push(stats.medianMs);
+    entry.offsets.push(...offsetsMs.filter((offset): offset is number => offset !== null));
+    groups.set(group, entry);
+  }
+  if (runs === 0) return null;
+  const floors = [...groups].map(([group, { medians, offsets }]) => {
+    const offset = median([...medians].sort((a, b) => a - b));
+    const spread = offsets.map((value) => Math.abs(value - offset)).sort((a, b) => a - b);
+    return { group, p90: percentile(spread, 0.9), p50: percentile(spread, 0.5) };
+  });
+  const worst = floors.reduce((a, b) => (b.p90 > a.p90 ? b : a));
+  return {
+    runs,
+    groups: groups.size,
+    inPlaceFloorMs: worst.p90,
+    preciseFloorMs: Math.max(...floors.map(({ p50 }) => p50)),
+    worstGroup: worst.group,
+  };
 }

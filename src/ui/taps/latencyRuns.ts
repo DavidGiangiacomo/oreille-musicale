@@ -1,8 +1,13 @@
 import {
+  attackTolerances,
   calibrationVerdict,
   shareWithin,
+  suggestTolerances,
+  TAP_TOLERANCES,
   tapStats,
+  type AttackTolerances,
   type CalibrationVerdict,
+  type ToleranceSuggestion,
   type TapStats,
 } from '../../core/rhythm/taps';
 
@@ -84,8 +89,28 @@ export function saveDevice(device: string): void {
   }
 }
 
-/** Tolérances envisagées au §12.5 : précise, en place (doubles à 76), plafond. */
-export const TOLERANCES_MS = [30, 60, 80] as const;
+/** Cas le plus serré du §12.5 : des doubles croches à 76 à la noire. */
+export const TIGHTEST_SHORTEST_MS = 60_000 / 76 / 4;
+
+/** Tolérances actuelles (provisoires) dans ce cas : précise, en place. */
+export const TIGHTEST: AttackTolerances = attackTolerances(TIGHTEST_SHORTEST_MS);
+
+/** Tolérances affichées : précise et en place au plus serré, puis le plafond. */
+export const TOLERANCES_MS = [
+  Math.round(TIGHTEST.preciseMs),
+  Math.round(TIGHTEST.inPlaceMs),
+  TAP_TOLERANCES.inPlaceMaxMs,
+] as const;
+
+/** Tolérances suggérées par les mesures : un groupe par appareil et sortie du son. */
+export function suggestFromRuns(runs: readonly LatencyRun[]): ToleranceSuggestion | null {
+  return suggestTolerances(
+    runs.map((run) => ({
+      group: `${run.device || 'Appareil sans nom'} · ${OUTPUT_LABELS[run.output]}`,
+      offsetsMs: run.offsetsMs,
+    })),
+  );
+}
 
 export interface RunSummary {
   stats: TapStats | null;
@@ -95,6 +120,12 @@ export interface RunSummary {
   expected: number;
   /** Écart médian, une fois retirée la latence annoncée par l'horodatage de sortie. */
   afterReportedMs: number | null;
+  /**
+   * Écart médian, une fois retirée la latence de sortie annoncée (`outputLatency`) : c'est
+   * elle qui porte la latence Bluetooth dans Firefox, l'horodatage de sortie ne la dit pas.
+   * Null si le navigateur ne l'annonce pas.
+   */
+  afterOutputLatencyMs: number | null;
   /** Part des frappes à moins de chaque tolérance de l'écart médian. */
   within: { toleranceMs: number; share: number }[];
 }
@@ -110,6 +141,8 @@ export function summarizeRun(run: LatencyRun): RunSummary {
     expected,
     afterReportedMs:
       stats && run.reportedMs.timestamp !== null ? stats.medianMs - run.reportedMs.timestamp : null,
+    afterOutputLatencyMs:
+      stats && run.reportedMs.output > 0 ? stats.medianMs - run.reportedMs.output : null,
     within: TOLERANCES_MS.map((toleranceMs) => ({
       toleranceMs,
       share: stats ? shareWithin(run.offsetsMs, stats.medianMs, toleranceMs) : 0,
@@ -119,12 +152,29 @@ export function summarizeRun(run: LatencyRun): RunSummary {
 
 const round = (value: number) => Math.round(value * 10) / 10;
 
+function exportSuggestion(runs: readonly LatencyRun[]) {
+  const suggestion = suggestFromRuns(runs);
+  return (
+    suggestion && {
+      ...suggestion,
+      inPlaceFloorMs: round(suggestion.inPlaceFloorMs),
+      preciseFloorMs: round(suggestion.preciseFloorMs),
+      current: {
+        ...TAP_TOLERANCES,
+        tightestInPlaceMs: round(TIGHTEST.inPlaceMs),
+        tightestPreciseMs: round(TIGHTEST.preciseMs),
+      },
+    }
+  );
+}
+
 /** Texte à copier : les mesures brutes et leur résumé, lisibles par un humain comme par un script. */
 export function exportRuns(runs: readonly LatencyRun[], appVersion: string): string {
   return JSON.stringify(
     {
       kind: 'oreille-musicale/latence-frappes',
       appVersion,
+      tolerances: exportSuggestion(runs),
       runs: runs.map((run) => {
         const summary = summarizeRun(run);
         const stats = summary.stats;
@@ -136,6 +186,8 @@ export function exportRuns(runs: readonly LatencyRun[], appVersion: string): str
             medianMs: round(stats.medianMs),
             afterReportedMs:
               summary.afterReportedMs === null ? null : round(summary.afterReportedMs),
+            afterOutputLatencyMs:
+              summary.afterOutputLatencyMs === null ? null : round(summary.afterOutputLatencyMs),
             sdMs: round(stats.sdMs),
             spreadP90Ms: round(stats.spreadMs.p90),
             spreadP95Ms: round(stats.spreadMs.p95),

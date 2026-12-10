@@ -2,30 +2,36 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { CLICK } from './bar';
 import {
+  attackTolerances,
   CALIBRATION,
   calibrationClicks,
   calibrationWindow,
   clockOrigins,
   evaluateCalibration,
+  evaluateTaps,
+  judgeAttack,
   matchTaps,
   shareWithin,
+  suggestTolerances,
+  TAP_TOLERANCES,
   tapStats,
   type ClockReading,
 } from './taps';
+import { MEASURED_RUNS } from './taps.measures';
 
 const BEAT_MS = 750; // 80 à la noire
 const expectedMs = (count = 16) => Array.from({ length: count }, (_, i) => 3000 + i * BEAT_MS);
 
 describe('clics du calibrage (§12.5)', () => {
-  it('une mesure d’élan, puis 16 clics à taper à 80 à la noire', () => {
+  it('une mesure d’élan, puis 16 clics à taper à 100 à la noire', () => {
     const { events, expected, beat } = calibrationClicks();
-    expect(beat).toBe(0.75);
+    expect(beat).toBe(0.6);
     expect(events).toHaveLength(CALIBRATION.countIn + CALIBRATION.clicks);
     expect(events.every((event) => event.instrument === 'click')).toBe(true);
-    expect(events.map((event) => event.start)).toEqual(events.map((_, i) => i * 0.75));
+    expect(events.map((event) => event.start)).toEqual(events.map((_, i) => i * 0.6));
     expect(expected).toEqual(events.slice(4).map((event) => event.start));
     const accents = events.filter((event) => event.midi === CLICK.accentMidi);
-    expect(accents.map((event) => event.start)).toEqual([0, 3, 6, 9, 12]);
+    expect(accents.map((event) => event.start)).toEqual([0, 4, 8, 12, 16].map((i) => i * 0.6));
   });
 
   it('suit le tempo demandé', () => {
@@ -195,5 +201,134 @@ describe('origines des horloges', () => {
       clockOrigins([reading(500, 0.1, { contextTime: 0, performanceTime: 0 })])?.heardMs,
     ).toBeNull();
     expect(clockOrigins([])).toBeNull();
+  });
+});
+
+describe('tolérances des attaques (§12.5)', () => {
+  const sixteenthAt76 = 60_000 / 76 / 4;
+
+  it('en place à min(80 ms ; 30 % de la plus courte durée), précise à la moitié', () => {
+    const tight = attackTolerances(sixteenthAt76);
+    expect(tight.inPlaceMs).toBeCloseTo(59.2, 1);
+    expect(tight.preciseMs).toBeCloseTo(29.6, 1);
+    expect(attackTolerances(750)).toEqual({ inPlaceMs: 80, preciseMs: 40 });
+  });
+
+  it('se règlent sans toucher au code qui les applique', () => {
+    const tolerances = { ...TAP_TOLERANCES, inPlaceMaxMs: 100, preciseShare: 0.4 };
+    expect(attackTolerances(750, tolerances)).toEqual({ inPlaceMs: 100, preciseMs: 40 });
+    const { judgements } = evaluateTaps([1000], [1090], {
+      tapOffsetMs: 0,
+      shortestMs: 750,
+      tolerances,
+    });
+    expect(judgements).toEqual(['inPlace']);
+  });
+
+  it('juge chaque attaque', () => {
+    const tolerances = { inPlaceMs: 60, preciseMs: 30 };
+    expect([0, -30, 31, -60, 61, null].map((offset) => judgeAttack(offset, tolerances))).toEqual([
+      'precise',
+      'precise',
+      'inPlace',
+      'inPlace',
+      'off',
+      'missed',
+    ]);
+  });
+
+  it('une fois calibrée, l’évaluation ne dépend pas d’un décalage constant', () => {
+    fc.assert(
+      fc.property(
+        fc.double({ min: -100, max: 400, noNaN: true }),
+        fc.array(fc.double({ min: -70, max: 70, noNaN: true }), { minLength: 8, maxLength: 8 }),
+        (shift, noise) => {
+          const expected = Array.from({ length: 8 }, (_, i) => 1000 + i * sixteenthAt76 * 2);
+          const taps = expected.map((at, i) => at + (noise[i] ?? 0));
+          const options = { shortestMs: sixteenthAt76 * 2, tapOffsetMs: 0 };
+          const reference = evaluateTaps(expected, taps, options);
+          const shifted = evaluateTaps(
+            expected,
+            taps.map((time) => time + shift),
+            { ...options, tapOffsetMs: shift },
+          );
+          expect(shifted.judgements).toEqual(reference.judgements);
+          expect(shifted.extraTaps).toBe(reference.extraTaps);
+        },
+      ),
+    );
+  });
+
+  it('reste juste sur des frappes synthétiques bruitées', () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.double({ min: -25, max: 25, noNaN: true }), { minLength: 16, maxLength: 16 }),
+        (noise) => {
+          const expected = Array.from({ length: 16 }, (_, i) => 500 + i * sixteenthAt76);
+          const taps = expected.map((at, i) => at + 120 + (noise[i] ?? 0));
+          const { judgements, extraTaps } = evaluateTaps(expected, taps, {
+            tapOffsetMs: 120,
+            shortestMs: sixteenthAt76,
+          });
+          expect(extraTaps).toBe(0);
+          expect(judgements.every((judgement) => judgement === 'precise')).toBe(true);
+        },
+      ),
+    );
+  });
+
+  it('une frappe trop loin de toute attaque est en trop, l’attaque manquée', () => {
+    const { judgements, extraTaps } = evaluateTaps([1000, 1500], [1010, 1240], {
+      tapOffsetMs: 0,
+      shortestMs: 500,
+    });
+    expect(judgements).toEqual(['precise', 'missed']);
+    expect(extraTaps).toBe(1);
+  });
+});
+
+describe('tolérances suggérées par les mesures', () => {
+  const run = (group: string, shift: number, noise: number[]) => ({
+    group,
+    offsetsMs: Array.from({ length: 16 }, (_, i) => shift + (noise[i % noise.length] ?? 0)),
+  });
+
+  it('rien sans mesure régulière', () => {
+    expect(suggestTolerances([])).toBeNull();
+    expect(suggestTolerances([{ group: 'a', offsetsMs: Array(16).fill(null) }])).toBeNull();
+    expect(suggestTolerances([run('a', 100, [-90, 90])])).toBeNull();
+  });
+
+  it('le pire groupe fixe le plancher, sans dépendre du décalage de chaque groupe', () => {
+    const suggestion = suggestTolerances([
+      run('filaire', 60, [-5, 5]),
+      run('bluetooth', 280, [-20, 20, -10, 10]),
+      run('bluetooth', 290, [-20, 20, -10, 10]),
+    ]);
+    expect(suggestion).toMatchObject({ runs: 3, groups: 2, worstGroup: 'bluetooth' });
+    // Décalage du groupe : 285 ; écarts 5, 15, 25.
+    expect(suggestion?.inPlaceFloorMs).toBe(25);
+    expect(suggestion?.preciseFloorMs).toBe(15);
+  });
+
+  it('mesures réelles : les tolérances provisoires tiennent, au plus serré compris', () => {
+    const suggestion = suggestTolerances(
+      MEASURED_RUNS.map(({ device, output, offsetsMs }) => ({
+        group: `${device} · ${output}`,
+        offsetsMs,
+      })),
+    );
+    // À 60, toutes irrégulières ; au haut-parleur du téléphone, les deux à 80 aussi.
+    expect(suggestion).toMatchObject({ runs: 5, groups: 3, worstGroup: 'Fairphone 5 · bluetooth' });
+    const tightest = attackTolerances(60_000 / 76 / 4);
+    expect(suggestion?.inPlaceFloorMs).toBeCloseTo(42.9, 1);
+    expect(suggestion?.preciseFloorMs).toBeCloseTo(17.9, 1);
+    expect(suggestion?.inPlaceFloorMs).toBeLessThan(tightest.inPlaceMs);
+    expect(suggestion?.preciseFloorMs).toBeLessThan(tightest.preciseMs);
+  });
+
+  it('ignore les mesures trop irrégulières', () => {
+    const suggestion = suggestTolerances([run('a', 50, [-4, 4]), run('b', 50, [-120, 120])]);
+    expect(suggestion).toMatchObject({ runs: 1, groups: 1, inPlaceFloorMs: 4 });
   });
 });
