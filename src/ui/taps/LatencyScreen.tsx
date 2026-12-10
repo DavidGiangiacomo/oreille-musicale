@@ -22,7 +22,9 @@ import {
   OUTPUT_LABELS,
   saveDevice,
   saveRuns,
+  suggestFromRuns,
   summarizeRun,
+  TIGHTEST,
   type AudioOutput,
   type LatencyRun,
   type TapInput,
@@ -419,6 +421,7 @@ function RunHistory({ runs, onClear }: { runs: readonly LatencyRun[]; onClear: (
           </li>
         ))}
       </ul>
+      <ToleranceLine runs={runs} />
       <p className={`text-sm ${muted}`}>
         Elles ne quittent pas l’appareil. « Copier les mesures » les met dans le presse-papiers,
         avec le modèle du navigateur, pour les partager.
@@ -463,6 +466,27 @@ function RunHistory({ runs, onClear }: { runs: readonly LatencyRun[]; onClear: (
         </div>
       )}
     </section>
+  );
+}
+
+/**
+ * Ce que les mesures régulières disent des tolérances, comparé aux tolérances actuelles
+ * dans le cas le plus serré (doubles croches à 76).
+ */
+function ToleranceLine({ runs }: { runs: readonly LatencyRun[] }) {
+  const suggestion = suggestFromRuns(runs);
+  if (!suggestion) return null;
+  const fits = suggestion.inPlaceFloorMs <= TIGHTEST.inPlaceMs;
+  return (
+    <p className="text-sm">
+      Tolérances d’après {suggestion.runs} mesure{suggestion.runs > 1 ? 's' : ''} régulière
+      {suggestion.runs > 1 ? 's' : ''} : 90 % des frappes à moins de{' '}
+      {formatMs(suggestion.inPlaceFloorMs)}, la moitié à moins de{' '}
+      {formatMs(suggestion.preciseFloorMs)}.{' '}
+      {fits
+        ? `En place à ${formatMs(TIGHTEST.inPlaceMs)} (doubles croches à 76) : ça tient.`
+        : `En place à ${formatMs(TIGHTEST.inPlaceMs)} (doubles croches à 76) : trop serré pour ${suggestion.worstGroup}.`}
+    </p>
   );
 }
 

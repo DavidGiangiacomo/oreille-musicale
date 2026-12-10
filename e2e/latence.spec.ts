@@ -82,12 +82,25 @@ test('mesure l’écart entre clic et frappe, garde et copie les mesures', async
 
   const history = page.getByRole('region', { name: 'Mesures sur cet appareil' });
   await expect(history.getByText('Pixel de test · Bluetooth · 100 à la noire')).toBeVisible();
+  // Frappes régulières : les tolérances provisoires, au plus serré, tiennent.
+  await expect(
+    history.getByText(
+      /^Tolérances d’après 1 mesure régulière : 90 % des frappes à moins de \d+ ms, la moitié à moins de \d+ ms\. En place à 59 ms \(doubles croches à 76\) : ça tient\.$/,
+    ),
+  ).toBeVisible();
   await history.getByRole('button', { name: 'Copier les mesures' }).click();
   await expect(history.getByRole('status')).toHaveText(
     'Mesures copiées : colle-les dans un message.',
   );
   const copied = JSON.parse(await page.evaluate(() => navigator.clipboard.readText())) as {
     kind: string;
+    tolerances: {
+      runs: number;
+      groups: number;
+      worstGroup: string;
+      inPlaceFloorMs: number;
+      current: { inPlaceMaxMs: number; tightestInPlaceMs: number; tightestPreciseMs: number };
+    };
     runs: {
       device: string;
       output: string;
@@ -100,6 +113,13 @@ test('mesure l’écart entre clic et frappe, garde et copie les mesures', async
   };
   expect(copied.kind).toBe('oreille-musicale/latence-frappes');
   expect(copied.runs).toHaveLength(1);
+  expect(copied.tolerances).toMatchObject({
+    runs: 1,
+    groups: 1,
+    worstGroup: 'Pixel de test · Bluetooth',
+    current: { inPlaceMaxMs: 80, tightestInPlaceMs: 59.2, tightestPreciseMs: 29.6 },
+  });
+  expect(copied.tolerances.inPlaceFloorMs).toBeLessThan(59.2);
   const [run] = copied.runs;
   expect(run).toMatchObject({
     device: 'Pixel de test',
