@@ -292,6 +292,11 @@ function RunResult({ run }: { run: LatencyRun }) {
             {summary.afterReportedMs !== null && (
               <Row term="Hors latence annoncée">{formatMs(summary.afterReportedMs, true)}</Row>
             )}
+            {summary.afterOutputLatencyMs !== null && (
+              <Row term="Hors latence de sortie">
+                {formatMs(summary.afterOutputLatencyMs, true)}
+              </Row>
+            )}
             <Row term="Régularité (écart-type)">{formatMs(stats.sdMs)}</Row>
             <Row term="90 % des frappes">à moins de {formatMs(stats.spreadMs.p90)} du décalage</Row>
             <Row term="Autour du décalage">

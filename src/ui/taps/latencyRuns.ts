@@ -120,6 +120,12 @@ export interface RunSummary {
   expected: number;
   /** Écart médian, une fois retirée la latence annoncée par l'horodatage de sortie. */
   afterReportedMs: number | null;
+  /**
+   * Écart médian, une fois retirée la latence de sortie annoncée (`outputLatency`) : c'est
+   * elle qui porte la latence Bluetooth dans Firefox, l'horodatage de sortie ne la dit pas.
+   * Null si le navigateur ne l'annonce pas.
+   */
+  afterOutputLatencyMs: number | null;
   /** Part des frappes à moins de chaque tolérance de l'écart médian. */
   within: { toleranceMs: number; share: number }[];
 }
@@ -135,6 +141,8 @@ export function summarizeRun(run: LatencyRun): RunSummary {
     expected,
     afterReportedMs:
       stats && run.reportedMs.timestamp !== null ? stats.medianMs - run.reportedMs.timestamp : null,
+    afterOutputLatencyMs:
+      stats && run.reportedMs.output > 0 ? stats.medianMs - run.reportedMs.output : null,
     within: TOLERANCES_MS.map((toleranceMs) => ({
       toleranceMs,
       share: stats ? shareWithin(run.offsetsMs, stats.medianMs, toleranceMs) : 0,
@@ -178,6 +186,8 @@ export function exportRuns(runs: readonly LatencyRun[], appVersion: string): str
             medianMs: round(stats.medianMs),
             afterReportedMs:
               summary.afterReportedMs === null ? null : round(summary.afterReportedMs),
+            afterOutputLatencyMs:
+              summary.afterOutputLatencyMs === null ? null : round(summary.afterOutputLatencyMs),
             sdMs: round(stats.sdMs),
             spreadP90Ms: round(stats.spreadMs.p90),
             spreadP95Ms: round(stats.spreadMs.p95),
