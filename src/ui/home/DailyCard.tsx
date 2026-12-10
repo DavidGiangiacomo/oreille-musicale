@@ -19,8 +19,8 @@ export function DailyCard() {
   const [error, setError] = useState<string | null>(null);
 
   if (status === undefined) return null;
-  const { dueCount, duelCount, current, nextDueInDays } = status;
-  const nothingToDo = dueCount === 0 && duelCount === 0 && current === null;
+  const { dueCount, duelCount, current, nextDueInDays, pulse } = status;
+  const nothingToDo = dueCount === 0 && duelCount === 0 && current === null && pulse === null;
 
   async function start() {
     setError(null);
@@ -36,6 +36,7 @@ export function DailyCard() {
   }
 
   const content: string[] = [];
+  if (pulse) content.push(`Pulsation intérieure (palier ${pulse.level})`);
   if (dueCount > 0) {
     const reviewed = Math.min(dueCount, REVIEW.maxDue);
     content.push(`${reviewed} révision${reviewed > 1 ? 's' : ''}`);

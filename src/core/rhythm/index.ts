@@ -8,3 +8,4 @@ export * from './series';
 export * from './attempts';
 export * from './plan';
 export * from './step';
+export * from './pulse';

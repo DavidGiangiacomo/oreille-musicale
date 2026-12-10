@@ -51,13 +51,31 @@ export type ProgressEvent =
     }
   | { id: string; at: number; type: 'test_failed'; stepId: string; score: number };
 
-export type Activity = 'contrast' | 'train' | 'test' | 'review' | 'duel' | 'free' | 'placement';
+/** `pulse` : pulsation intérieure (§12.6), hors révisions FSRS. */
+export type Activity =
+  'contrast' | 'train' | 'test' | 'review' | 'duel' | 'free' | 'placement' | 'pulse';
 
 /**
  * Réponse donnée. Union discriminée par `type` : la réponse chantée de la v2
  * (`{ type: 'sung'; notes: … }`, §11) s'y ajoutera sans migration.
  */
-export type AnswerPayload = { type: 'choice'; value: string };
+export type AnswerPayload = ChoiceAnswer | PulseAnswer;
+
+export interface ChoiceAnswer {
+  type: 'choice';
+  value: string;
+}
+
+/**
+ * Un cycle de pulsation intérieure (§12.6) : écart de chaque temps tapé (null : manqué),
+ * frappes corrigées du décalage de l'appareil, écart au retour du clic et frappes en trop.
+ */
+export interface PulseAnswer {
+  type: 'pulse';
+  offsetsMs: (number | null)[];
+  returnMs: number | null;
+  extraTaps: number;
+}
 
 export interface Attempt {
   id: string;

@@ -5,6 +5,7 @@ import type { Attempt, ProgressEvent } from '../../core/journal';
 import { activeTimeByDay, currentStreak, type Streak } from '../../core/progress/activity';
 import { activeConfusions, confusionBoost, pendingDuels } from '../../core/progress/confusion';
 import { projectSteps, type StepState } from '../../core/progress/projection';
+import { dailyPulse, rhythmTrackActive, type PulseLevel } from '../../core/rhythm/pulse';
 import { dailyStep } from '../../core/session/daily';
 import {
   daysUntilDue,
@@ -45,6 +46,8 @@ export interface DailyStatus {
   todayActiveMs: number;
   goalMs: number;
   streak: Streak;
+  /** Palier de la série de pulsation qui ouvre la séance du jour (§12.6), ou null. */
+  pulse: PulseLevel | null;
 }
 
 /** État du jour : révisions, duels, objectif et série, recalculés depuis le journal. */
@@ -73,6 +76,7 @@ export function useDailyStatus(): DailyStatus | undefined {
       todayActiveMs: activity.get(studyDay(now)) ?? 0,
       goalMs,
       streak: currentStreak(activity, goalMs, now),
+      pulse: dailyPulse(data.attempts, now, rhythmTrackActive(settings.activeTracks)),
     };
   }, [data, settings.activeTracks, settings.dailyGoalMinutes]);
 }

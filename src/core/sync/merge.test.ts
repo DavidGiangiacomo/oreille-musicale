@@ -178,7 +178,7 @@ describe('enregistrements échangés', () => {
       ok: true,
       record: { kind: 'attempt', value: beat },
     });
-    expect(SYNC_FORMAT).toBe(3);
+    expect(SYNC_FORMAT).toBe(4);
     // Une réponse en 6/8 reste au format 2 : une version qui ne connaît que le binaire
     // la garde sans la poser en révision.
     const ternary: Attempt = {
@@ -188,6 +188,21 @@ describe('enregistrements échangés', () => {
       answer: { type: 'choice', value: 'dese' },
     };
     expect(envelope({ kind: 'attempt', value: ternary }).v).toBe(2);
+    // Un cycle de pulsation intérieure passe au format 4 : une version antérieure le garde
+    // sans chercher à le lire.
+    const pulse: Attempt = {
+      ...attempt,
+      activity: 'pulse',
+      competenceId: 'pls:1',
+      questionId: 'p1',
+      rendition: { ...attempt.rendition, presentation: 'click', instrument: 'click', bpm: 80 },
+      answer: { type: 'pulse', offsetsMs: [3, -8, null], returnMs: 12, extraTaps: 0 },
+    };
+    expect(envelope({ kind: 'attempt', value: pulse }).v).toBe(4);
+    expect(parseEnvelope(envelope({ kind: 'attempt', value: pulse }))).toEqual({
+      ok: true,
+      record: { kind: 'attempt', value: pulse },
+    });
   });
 
   it('met le réglage de syllabes et un parcours de rythme actif au format 2', () => {

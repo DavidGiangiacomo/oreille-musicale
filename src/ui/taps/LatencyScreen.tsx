@@ -1,13 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import {
-  CALIBRATION,
-  calibrationClicks,
-  clockOrigins,
-  evaluateCalibration,
-  type ClockReading,
-} from '../../core/rhythm/taps';
-import type { PlaybackHandle } from '../../audio';
-import { audioEngine } from '../audio';
+import { useEffect, useState, type ReactNode } from 'react';
+import { CALIBRATION, calibrationClicks, evaluateCalibration } from '../../core/rhythm/taps';
 import { OptionGroup } from '../components/OptionGroup';
 import { ScreenHeader } from '../components/ScreenParts';
 import { AudioGate } from '../question/AudioGate';
@@ -30,6 +22,7 @@ import {
   type TapInput,
 } from './latencyRuns';
 import { TapPad, type Tap } from './TapPad';
+import { recordingMs, useTapRecorder, type Recording } from './useTapRecorder';
 
 const OUTPUTS = (Object.keys(OUTPUT_LABELS) as AudioOutput[]).map((value) => ({
   value,
@@ -37,16 +30,6 @@ const OUTPUTS = (Object.keys(OUTPUT_LABELS) as AudioOutput[]).map((value) => ({
 }));
 const TEMPOS = ['60', '80', '100'] as const;
 type TempoChoice = (typeof TEMPOS)[number];
-
-interface Measure {
-  handle: PlaybackHandle;
-  expected: number[];
-  beat: number;
-  taps: Tap[];
-  readings: ClockReading[];
-  frame: number;
-  timer: number;
-}
 
 type Stage =
   { kind: 'idle' } | { kind: 'running' } | { kind: 'done'; run: LatencyRun } | { kind: 'failed' };
@@ -62,79 +45,40 @@ export function LatencyScreen() {
   const [output, setOutput] = useState<AudioOutput>('speaker');
   const [tempo, setTempo] = useState<TempoChoice>(String(CALIBRATION.bpm) as TempoChoice);
   const [stage, setStage] = useState<Stage>({ kind: 'idle' });
-  const measure = useRef<Measure | null>(null);
+  const recorder = useTapRecorder();
 
   useEffect(() => saveRuns(runs), [runs]);
   useEffect(() => saveDevice(device), [device]);
-  useEffect(() => () => stop(), []);
-
-  function stop() {
-    const current = measure.current;
-    if (!current) return;
-    cancelAnimationFrame(current.frame);
-    window.clearTimeout(current.timer);
-    current.handle.stop();
-    measure.current = null;
-  }
-
-  function read(current: Measure) {
-    const reading = audioEngine.clockReading();
-    if (reading) current.readings.push(reading);
-  }
 
   function start() {
-    stop();
     const bpm = Number(tempo);
     const { events, expected, beat } = calibrationClicks(bpm);
-    const handle = audioEngine.play(events);
-    const current: Measure = { handle, expected, beat, taps: [], readings: [], frame: 0, timer: 0 };
-    read(current);
-    const origins = clockOrigins(current.readings);
-    if (!origins) {
-      handle.stop();
-      setStage({ kind: 'failed' });
-      return;
-    }
-    measure.current = current;
-    // Relevés des horloges tout au long de la mesure : le plus juste l'emportera.
-    const loop = () => {
-      read(current);
-      current.frame = requestAnimationFrame(loop);
-    };
-    current.frame = requestAnimationFrame(loop);
     const lastClick = expected[expected.length - 1] ?? 0;
-    const end = origins.scheduledMs + (handle.startTime + lastClick + beat * 0.75) * 1000;
-    current.timer = window.setTimeout(
-      () => finish(current, bpm),
-      Math.max(0, end - performance.now()) + 50,
+    const started = recorder.start(events, lastClick + beat * 0.75, (recording) =>
+      finish(recording, expected, beat, bpm),
     );
-    setStage({ kind: 'running' });
+    setStage(started ? { kind: 'running' } : { kind: 'failed' });
   }
 
-  function finish(current: Measure, bpm: number) {
-    cancelAnimationFrame(current.frame);
-    read(current);
-    measure.current = null;
-    const origins = clockOrigins(current.readings);
-    const last = current.readings[current.readings.length - 1];
-    if (!origins || !last) {
+  function finish(recording: Recording | null, expected: number[], beat: number, bpm: number) {
+    const last = recording?.readings[recording.readings.length - 1];
+    if (!recording || !last) {
       setStage({ kind: 'failed' });
       return;
     }
-    const expectedMs = current.expected.map(
-      (time) => origins.scheduledMs + (current.handle.startTime + time) * 1000,
-    );
+    const { origins } = recording;
+    const expectedMs = expected.map((time) => recordingMs(recording, time));
     const result = evaluateCalibration(
       expectedMs,
-      current.taps.map((tap) => tap.time),
-      current.beat * 1000,
+      recording.taps.map((tap) => tap.time),
+      beat * 1000,
     );
     const round = (value: number) => Math.round(value * 10) / 10;
     const run: LatencyRun = {
       at: new Date().toISOString(),
       device: device.trim(),
       output,
-      inputs: [...new Set<TapInput>(current.taps.map((tap) => tap.input))],
+      inputs: [...new Set<TapInput>(recording.taps.map((tap) => tap.input))],
       bpm,
       offsetsMs: result.offsetsMs.map((offset) => (offset === null ? null : round(offset))),
       extraTaps: result.extraTaps,
@@ -151,10 +95,7 @@ export function LatencyScreen() {
   }
 
   function onTap(tap: Tap) {
-    const current = measure.current;
-    if (!current) return;
-    current.taps.push(tap);
-    read(current);
+    recorder.tap(tap);
   }
 
   const running = stage.kind === 'running';

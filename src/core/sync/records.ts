@@ -12,9 +12,10 @@ import type { Attempt, ProgressEvent, SessionRecord, Settings } from '../journal
 /**
  * Version du format des enregistrements, à incrémenter s'il change de façon
  * incompatible. 2 : rythme (§12.8), avec ses réponses (une par temps d'une mesure),
- * son réglage de syllabes et son parcours. 3 : parcours Rythme ternaire.
+ * son réglage de syllabes et son parcours. 3 : parcours Rythme ternaire. 4 : séries de
+ * pulsation intérieure (§12.6).
  */
-export const SYNC_FORMAT = 3;
+export const SYNC_FORMAT = 4;
 
 /**
  * Format de chaque enregistrement : le plus ancien qui le décrit. Ce qui concerne
@@ -24,11 +25,13 @@ export const SYNC_FORMAT = 3;
  * Une version antérieure ignorerait sinon le réglage de syllabes, et toute la liste
  * des parcours actifs dès qu'elle contient un parcours qu'elle ne connaît pas. Les
  * réponses en 6/8 ou en mélodie restent au format 2 : une version qui ne les connaît
- * pas les garde, sans les poser en révision.
+ * pas les garde, sans les poser en révision. Les réponses de pulsation intérieure
+ * passent au format 4 : une version antérieure les garderait sans savoir les lire.
  */
 export function recordFormat(record: SyncRecord): number {
   switch (record.kind) {
     case 'attempt':
+      if (record.value.activity === 'pulse') return 4;
       return record.value.beat !== undefined ? 2 : 1;
     case 'setting': {
       const { field, value } = record.value;
