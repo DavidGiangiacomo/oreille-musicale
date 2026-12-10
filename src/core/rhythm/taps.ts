@@ -7,9 +7,12 @@ import { beatSeconds, CLICK } from './bar';
  * sont en millisecondes sur une même horloge, sauf mention contraire.
  */
 
-/** Calibrage (§12.5) : 16 clics à taper à 80 à la noire, après une mesure d'élan. */
+/**
+ * Calibrage (§12.5) : 16 clics à taper à 100 à la noire, après une mesure d'élan. Sur le
+ * prototype, toutes les mesures à 100 étaient régulières, la moitié à 80, aucune à 60.
+ */
 export const CALIBRATION = {
-  bpm: 80,
+  bpm: 100,
   countIn: 4,
   clicks: 16,
   /** Au-delà de cet écart-type, le calibrage est à refaire. */
@@ -252,8 +255,9 @@ export function clockOrigins(readings: readonly ClockReading[]): ClockOrigins | 
 /**
  * Tolérances des attaques tapées (§12.5) : une attaque est en place à moins de
  * min(`inPlaceMaxMs` ; `inPlaceShare` de la plus courte durée de la mesure), précise à
- * moins de `preciseShare` de cette tolérance. Valeurs provisoires, celles du §12.5 :
- * elles seront fixées d'après les mesures du prototype (`suggestTolerances`).
+ * moins de `preciseShare` de cette tolérance. Fixées d'après les mesures du prototype
+ * (`taps.measures.ts`) : une fois calibrées, 90 % des frappes tombent à moins de 43 ms et
+ * la moitié à moins de 18 ms, sous le cas le plus serré (59 et 30 ms, doubles à 76).
  */
 export interface TapTolerances {
   inPlaceMaxMs: number;

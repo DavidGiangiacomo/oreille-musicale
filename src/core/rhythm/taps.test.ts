@@ -23,15 +23,15 @@ const BEAT_MS = 750; // 80 à la noire
 const expectedMs = (count = 16) => Array.from({ length: count }, (_, i) => 3000 + i * BEAT_MS);
 
 describe('clics du calibrage (§12.5)', () => {
-  it('une mesure d’élan, puis 16 clics à taper à 80 à la noire', () => {
+  it('une mesure d’élan, puis 16 clics à taper à 100 à la noire', () => {
     const { events, expected, beat } = calibrationClicks();
-    expect(beat).toBe(0.75);
+    expect(beat).toBe(0.6);
     expect(events).toHaveLength(CALIBRATION.countIn + CALIBRATION.clicks);
     expect(events.every((event) => event.instrument === 'click')).toBe(true);
-    expect(events.map((event) => event.start)).toEqual(events.map((_, i) => i * 0.75));
+    expect(events.map((event) => event.start)).toEqual(events.map((_, i) => i * 0.6));
     expect(expected).toEqual(events.slice(4).map((event) => event.start));
     const accents = events.filter((event) => event.midi === CLICK.accentMidi);
-    expect(accents.map((event) => event.start)).toEqual([0, 3, 6, 9, 12]);
+    expect(accents.map((event) => event.start)).toEqual([0, 4, 8, 12, 16].map((i) => i * 0.6));
   });
 
   it('suit le tempo demandé', () => {
