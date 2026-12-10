@@ -17,6 +17,7 @@ import {
   tapStats,
   type ClockReading,
 } from './taps';
+import { MEASURED_RUNS } from './taps.measures';
 
 const BEAT_MS = 750; // 80 à la noire
 const expectedMs = (count = 16) => Array.from({ length: count }, (_, i) => 3000 + i * BEAT_MS);
@@ -308,6 +309,22 @@ describe('tolérances suggérées par les mesures', () => {
     // Décalage du groupe : 285 ; écarts 5, 15, 25.
     expect(suggestion?.inPlaceFloorMs).toBe(25);
     expect(suggestion?.preciseFloorMs).toBe(15);
+  });
+
+  it('mesures réelles : les tolérances provisoires tiennent, au plus serré compris', () => {
+    const suggestion = suggestTolerances(
+      MEASURED_RUNS.map(({ device, output, offsetsMs }) => ({
+        group: `${device} · ${output}`,
+        offsetsMs,
+      })),
+    );
+    // À 60, toutes irrégulières ; au haut-parleur du téléphone, les deux à 80 aussi.
+    expect(suggestion).toMatchObject({ runs: 5, groups: 3, worstGroup: 'Fairphone 5 · bluetooth' });
+    const tightest = attackTolerances(60_000 / 76 / 4);
+    expect(suggestion?.inPlaceFloorMs).toBeCloseTo(42.9, 1);
+    expect(suggestion?.preciseFloorMs).toBeCloseTo(17.9, 1);
+    expect(suggestion?.inPlaceFloorMs).toBeLessThan(tightest.inPlaceMs);
+    expect(suggestion?.preciseFloorMs).toBeLessThan(tightest.preciseMs);
   });
 
   it('ignore les mesures trop irrégulières', () => {
