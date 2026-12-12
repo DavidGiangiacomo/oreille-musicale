@@ -7,6 +7,7 @@ import { ContinueCard } from '../home/ContinueCard';
 import { DailyCard } from '../home/DailyCard';
 import { HistoryList } from '../home/HistoryList';
 import { PreferencesPanel } from '../home/PreferencesPanel';
+import { PulseLauncher } from '../home/PulseLauncher';
 import { RhythmLauncher } from '../home/RhythmLauncher';
 import { SeriesLauncher } from '../home/SeriesLauncher';
 import { SyncPanel } from '../home/SyncPanel';
@@ -41,6 +42,7 @@ export function HomeScreen() {
       <ContinueCard />
       <SeriesLauncher />
       <RhythmLauncher />
+      <PulseLauncher />
       <HistoryList />
       <PreferencesPanel />
       <SyncPanel />

@@ -5,6 +5,7 @@ import type { SessionRecord } from '../../core/journal';
 import { INTERVAL_CODES, INTERVALS, type IntervalCode } from '../../core/theory';
 import { CELLS, isRhythmCell } from '../../core/rhythm/cells';
 import { meterOfCell } from '../../core/rhythm/meter';
+import { parsePulseCompetence } from '../../core/rhythm/pulse';
 import { journal } from '../data';
 import { presentationTitle, rhythmTitle } from '../format';
 import { isRhythmPresentation } from '../rhythm/rhythmParams';
@@ -27,6 +28,8 @@ function title(session: SessionRecord): string {
   }
   if (!session.config) return 'Série';
   const { presentation, items } = session.config;
+  const pulse = items[0] === undefined ? null : parsePulseCompetence(items[0]);
+  if (pulse !== null) return `Pulsation intérieure · palier ${pulse}`;
   if (isRhythmPresentation(presentation)) {
     const cells = items.filter(isRhythmCell);
     const label =

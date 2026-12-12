@@ -6,6 +6,7 @@ import { attemptFromEntry, type SessionRecord } from '../../core/journal';
 import { projectSteps } from '../../core/progress/projection';
 import { createRandom, type Random } from '../../core/random';
 import { attemptsFromBar } from '../../core/rhythm/attempts';
+import { dailyPulse, rhythmTrackActive } from '../../core/rhythm/pulse';
 import {
   evaluateBar,
   type BarMetrics,
@@ -22,6 +23,7 @@ import { newId, newSeed } from '../ids';
 import { useJournalWriter } from '../journalWriter';
 import { useJournalData, type JournalData } from '../progress/useJournalData';
 import { AudioGate } from '../question/AudioGate';
+import { PulseRun } from '../pulse/PulseRun';
 import { QuestionPlayer } from '../question/QuestionPlayer';
 import { RhythmPlayer } from '../rhythm/RhythmPlayer';
 import { useSettings } from '../settings/settingsContext';
@@ -110,6 +112,52 @@ function DailyRun({ data }: { data: JournalData }) {
   const [intermission, setIntermission] = useState(false);
   const [outcomes, setOutcomes] = useState<BlockOutcome[]>([]);
   const [finished, setFinished] = useState(false);
+  // La série de pulsation ouvre la séance quand un parcours de rythme est actif (§12.6).
+  const [pulse] = useState(() =>
+    dailyPulse(data.attempts, Date.now(), rhythmTrackActive(settings.activeTracks)),
+  );
+  const [pulseOpen, setPulseOpen] = useState(pulse !== null);
+
+  if (pulse && pulseOpen) {
+    const more = plan.blocks.length > 0 || plan.step !== null;
+    const leave = () => {
+      if (plan.blocks.length === 0) writer.endSession();
+      setPulseOpen(false);
+    };
+    return (
+      <main className="mx-auto flex max-w-xl flex-col gap-5 px-4 py-6">
+        <ScreenHeader
+          backTo="/"
+          backLabel="Accueil"
+          title="Pulsation intérieure"
+          subtitle={more ? 'Séance du jour · pour commencer' : 'Séance du jour'}
+        />
+        <AudioGate label="Commencer la séance" instruments={['click']}>
+          <PulseRun
+            level={pulse}
+            sessionId={session.id}
+            title={`Palier ${pulse.level}`}
+            onRecord={(attempts) => attempts.forEach(writer.recordAttempt)}
+            readyActions={
+              <button type="button" className={secondaryButton} onClick={leave}>
+                Passer pour aujourd’hui
+              </button>
+            }
+            doneActions={() => (
+              <button type="button" className={primaryButton} onClick={leave}>
+                {plan.blocks.length > 0
+                  ? 'Continuer la séance'
+                  : plan.step
+                    ? 'Passer à l’étape du jour'
+                    : 'Terminer la séance'}
+              </button>
+            )}
+          />
+        </AudioGate>
+        {writer.saveFailed && <SaveFailedAlert />}
+      </main>
+    );
+  }
 
   if (plan.blocks.length === 0) {
     return plan.step ? (

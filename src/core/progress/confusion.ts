@@ -1,5 +1,5 @@
 // Matrice de confusion et duels (docs/DESIGN.md §8.6), recalculés depuis le journal.
-import type { Attempt } from '../journal';
+import type { Attempt, ChoiceAnswer } from '../journal';
 import { contextOf, isLapsed, type ReviewState } from '../srs';
 import { FAMILIES, parseCompetence } from '../exercise/families';
 import type { FamilyId } from '../exercise/question';
@@ -66,11 +66,15 @@ function distanceIn(context: string, a: string, b: string): number {
  * Réponses prises en compte : celles des 60 derniers jours, hors duels (avec deux
  * réponses seulement, ils exagéreraient la confusion qu'ils traitent).
  */
-function observed(attempts: readonly Attempt[], at: number): Attempt[] {
+/** Réponse par boutons : la seule où l'on peut confondre deux éléments. */
+type ChoiceAttempt = Attempt & { answer: ChoiceAnswer };
+
+function observed(attempts: readonly Attempt[], at: number): ChoiceAttempt[] {
   const since = at - CONFUSION.windowDays * DAY;
   return attempts
     .filter(
-      (a) => a.activity !== 'duel' && a.at >= since && a.at <= at && a.answer.type === 'choice',
+      (a): a is ChoiceAttempt =>
+        a.activity !== 'duel' && a.at >= since && a.at <= at && a.answer.type === 'choice',
     )
     .sort((a, b) => a.at - b.at);
 }
@@ -105,7 +109,7 @@ export interface Confusion {
 
 /** Confusions actives, les plus fréquentes d'abord. */
 export function activeConfusions(attempts: readonly Attempt[], at: number): Confusion[] {
-  const byPlayed = new Map<string, Attempt[]>();
+  const byPlayed = new Map<string, ChoiceAttempt[]>();
   for (const attempt of observed(attempts, at)) {
     const key = `${contextOf(attempt.competenceId)}|${itemOf(attempt.competenceId)}`;
     byPlayed.set(key, [...(byPlayed.get(key) ?? []), attempt]);
@@ -114,7 +118,7 @@ export function activeConfusions(attempts: readonly Attempt[], at: number): Conf
   for (const [key, answers] of byPlayed) {
     const [context, played] = key.split('|') as [string, string];
     const recent = answers.slice(-CONFUSION.recentAppearances);
-    const wrong = new Map<string, Attempt[]>();
+    const wrong = new Map<string, ChoiceAttempt[]>();
     for (const attempt of answers) {
       if (attempt.correct) continue;
       wrong.set(attempt.answer.value, [...(wrong.get(attempt.answer.value) ?? []), attempt]);
