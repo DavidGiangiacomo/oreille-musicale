@@ -1,4 +1,7 @@
 import { Link, Navigate } from 'react-router';
+import { ANDROID_APK_URL, isAndroidBrowser } from '../../platform/androidApp';
+import { isNativeApp } from '../../platform/native';
+import { AndroidAppCard } from '../home/AndroidAppCard';
 import { BackupPanel } from '../home/BackupPanel';
 import { ContinueCard } from '../home/ContinueCard';
 import { DailyCard } from '../home/DailyCard';
@@ -8,6 +11,10 @@ import { RhythmLauncher } from '../home/RhythmLauncher';
 import { SeriesLauncher } from '../home/SeriesLauncher';
 import { SyncPanel } from '../home/SyncPanel';
 import { useSettings } from '../settings/settingsContext';
+
+// Sur le site seulement : l'appli Android n'a pas à proposer son propre APK.
+const native = isNativeApp();
+const androidBrowser = isAndroidBrowser();
 
 export function HomeScreen() {
   const { settings, loaded } = useSettings();
@@ -38,11 +45,17 @@ export function HomeScreen() {
       <PreferencesPanel />
       <SyncPanel />
       <BackupPanel />
+      {androidBrowser && <AndroidAppCard />}
 
       <footer className="flex flex-col gap-1 text-xs text-slate-500 dark:text-slate-400">
         <Link to="/a-propos" className="text-sm font-medium underline underline-offset-4">
           À propos, confidentialité et crédits
         </Link>
+        {!native && !androidBrowser && (
+          <a href={ANDROID_APK_URL} className="text-sm font-medium underline underline-offset-4">
+            Télécharger l’appli Android (APK)
+          </a>
+        )}
         <p>
           Version {__APP_VERSION__}. Logiciel libre sous licence GNU GPL v3 ; sons de piano{' '}
           <i>Salamander Grand Piano</i> (Alexander Holm, CC BY 3.0).
