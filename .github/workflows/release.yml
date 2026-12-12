@@ -103,7 +103,10 @@ jobs:
           fi
           mkdir -p publication
           cp "$apk" "publication/oreille-musicale-$VERSION.apk"
-          (cd publication && sha256sum "oreille-musicale-$VERSION.apk" > SHA256SUMS.txt)
+          # Copie au nom fixe : le lien du site (releases/latest/download/oreille-musicale.apk)
+          # mène ainsi toujours à la dernière version publiée.
+          cp "$apk" publication/oreille-musicale.apk
+          (cd publication && sha256sum "oreille-musicale-$VERSION.apk" oreille-musicale.apk > SHA256SUMS.txt)
           cat publication/SHA256SUMS.txt
 
       - name: Effacement de la clé
@@ -121,12 +124,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          sha=$(cut -d' ' -f1 publication/SHA256SUMS.txt)
+          sha=$(head -1 publication/SHA256SUMS.txt | cut -d' ' -f1)
           cat > notes.md <<EOF
           Version $VERSION d'Oreille musicale pour Android.
 
           ## Installer
-          1. Sur le téléphone, télécharge \`oreille-musicale-$VERSION.apk\` ci-dessous.
+          1. Sur le téléphone, télécharge \`oreille-musicale-$VERSION.apk\` ci-dessous (\`oreille-musicale.apk\` est le même fichier, sous le nom fixe qu'utilise le lien du site).
           2. Ouvre le fichier. Android demande d'autoriser l'installation depuis le navigateur (ou le gestionnaire de fichiers) : accepte pour cette source.
           3. Pour une mise à jour, installe simplement le nouvel APK par-dessus l'ancien : ta progression est conservée.
 

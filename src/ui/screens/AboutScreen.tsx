@@ -1,11 +1,14 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
+import { ANDROID_APK_URL, ANDROID_RELEASES_URL } from '../../platform/androidApp';
+import { isNativeApp } from '../../platform/native';
 import { ScreenHeader } from '../components/ScreenParts';
 import { card, cardTitle, muted } from '../styles';
 
 const REPOSITORY = 'https://github.com/DavidGiangiacomo/oreille-musicale';
 /** Page de dons (§10.11) : seulement ici, jamais pendant les exercices. */
 const DONATIONS = 'https://ko-fi.com/davidgiangiacomobaudchon';
+const native = isNativeApp();
 
 function External({ href, children }: { href: string; children: ReactNode }) {
   return (
@@ -101,6 +104,25 @@ export function AboutScreen() {
         </p>
         <p className={`text-sm ${muted}`}>Version {__APP_VERSION__}</p>
       </section>
+
+      {!native && (
+        <section className={card} aria-labelledby="appli-android-a-propos">
+          <h2 id="appli-android-a-propos" className={cardTitle}>
+            Appli Android
+          </h2>
+          <p>
+            L’appli Android fonctionne sans connexion et peut rappeler la séance du jour.{' '}
+            <a className="underline underline-offset-2" href={ANDROID_APK_URL}>
+              Télécharger l’APK
+            </a>{' '}
+            sur le téléphone, l’ouvrir et autoriser l’installation depuis le navigateur.
+          </p>
+          <p className={`text-sm ${muted}`}>
+            Notes de version et empreinte SHA-256 :{' '}
+            <External href={ANDROID_RELEASES_URL}>versions publiées</External>.
+          </p>
+        </section>
+      )}
 
       <section className={card} aria-labelledby="laboratoire">
         <h2 id="laboratoire" className={cardTitle}>

@@ -46,12 +46,12 @@ La carte « Synchronisation » relie tes appareils, sans compte ni e-mail : le p
 
 ## Android
 
-**Installer l'appli** : télécharger l'APK de la dernière version sur la page [Releases](https://github.com/DavidGiangiacomo/oreille-musicale/releases), l'ouvrir sur le téléphone et autoriser l'installation depuis cette source. Une nouvelle version s'installe par-dessus l'ancienne, sans perdre la progression.
+**Installer l'appli** : [télécharger l'APK de la dernière version](https://github.com/DavidGiangiacomo/oreille-musicale/releases/latest/download/oreille-musicale.apk) (lien aussi présent sur le site, avec une carte dédiée dans un navigateur Android), l'ouvrir sur le téléphone et autoriser l'installation depuis cette source. Une nouvelle version s'installe par-dessus l'ancienne, sans perdre la progression.
 
 **Publier une version** :
 
 1. Augmenter la version dans `package.json` (par exemple `npm version 0.2.0 --no-git-tag-version`), puis fusionner dans `main`. Le code de version Android s'en déduit (1.2.3 → 10203).
-2. Onglet _Actions_ → workflow « Publication » → _Run workflow_ sur `main`. Il construit l'APK signé, vérifie sa signature et crée la Release `v<version>` avec l'APK et son empreinte SHA-256.
+2. Onglet _Actions_ → workflow « Publication » → _Run workflow_ sur `main`. Il construit l'APK signé, vérifie sa signature et crée la Release `v<version>` avec l'APK et son empreinte SHA-256. L'APK y est joint deux fois : `oreille-musicale-<version>.apk` et une copie au nom fixe `oreille-musicale.apk`, cible du lien de téléchargement du site.
 
 La clé de signature n'est jamais dans le dépôt : le workflow la lit dans quatre secrets du dépôt (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`). Sans la même clé, une mise à jour ne pourrait pas s'installer par-dessus la version précédente : garder le fichier `.jks` et ses mots de passe en lieu sûr.
 
